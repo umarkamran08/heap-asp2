@@ -27,7 +27,7 @@ Stack: @copilotkit/vue 1.91.0, @copilotkit/runtime 1.91.0 (npm latest), @ag-ui/c
 ### [Render agent state in your app](https://docs.copilotkit.ai/vue/agent-spec/shared-state/rendering-in-app)
 
 **#4 The agent does not act on the state the app writes (already reported by the team on the React Native page, ⚠️; their React row is ✅).**
-- **Doc:** "A click handler can push a new value that the agent reads on its next turn"; "Ask the agent to mark the prototype item as done. The item's `data-done` changes to `true` on the canvas without a page reload." Shared State, linked for "the same agent", says shared state is not available for Agent Spec; this page has no such note.
+- **Doc:** "A click handler can push a new value that the agent reads on its next turn"; "Ask the agent to mark the prototype item as done. The item's `data-done` changes to `true` on the canvas without a page reload." The page's in-content "Shared State" links go to the generic `/vue/shared-state`, which has no Agent Spec note; only the sidebar's Agent Spec Shared State page (the page before this one) says shared state is not available for Agent Spec. This page has no such note.
 - **Result (expected):** the canvas renders, but `data-done` on "Build a prototype" stays `false`: the adapter never reads `RunAgentInput.state` and emits no state events.
 
 ### [Agent Read-Only Context](https://docs.copilotkit.ai/vue/agent-spec/shared-state/agent-readonly)

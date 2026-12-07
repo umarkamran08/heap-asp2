@@ -143,7 +143,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-01-Quickstart",
      "loom": "https://www.loom.com/share/47990628c8194c1982cafb6caf424d07",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -173,7 +173,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-02-PrebuiltComponents",
      "loom": "https://www.loom.com/share/acf0472cf1ec45b0853750d3bf2422d8",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -203,7 +203,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-03-Slots",
      "loom": "https://www.loom.com/share/c0a95d3bb93f45f5aca1d9f2147776f3",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -231,7 +231,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-04-HeadlessUi",
      "loom": "https://www.loom.com/share/e36eba2509f9479190b330c99f126bc5",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -261,7 +261,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-05-ThreadsDrawer",
      "loom": "https://www.loom.com/share/66c962aed11e4330a26a3f646c1b3587",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -291,7 +291,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-06-HeadlessThreads",
      "loom": "https://www.loom.com/share/5e12c1e763534b77ae5214364836725c",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -323,7 +323,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-07-FrontendTools",
      "loom": "https://www.loom.com/share/827276020ae64410ab78f535c4ed6b58",
-     "filmed": "2026-12-07",
+     "filmed": "2026-12-06",
      "narration": "narration/scripts/AGENTSPEC-vue-07-FrontendTools.json"
     }
    ],
@@ -376,7 +376,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-08-ToolBased",
      "loom": "https://www.loom.com/share/15c5b62835394bdc83025d13c85eaeba",
-     "filmed": "2026-12-07",
+     "filmed": "2026-12-06",
      "narration": "narration/scripts/AGENTSPEC-vue-08-ToolBased.json"
     }
    ],
@@ -430,7 +430,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-09-ToolRendering",
      "loom": "https://www.loom.com/share/f41e3406219d4562b38c0f4e928c7576",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -489,7 +489,7 @@
      "clip": "AGENTSPEC-vue-10-McpApps",
      "loom": "https://www.loom.com/share/0cc62da03eb24280ab68b3f6855ae422",
      "narration": "narration/scripts/AGENTSPEC-vue-10-McpApps.json",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -567,7 +567,7 @@
      "clip": "AGENTSPEC-vue-11-SharedStateRendering",
      "loom": "https://www.loom.com/share/4f72af8cabe44491bcba43b1740a2850",
      "narration": "narration/scripts/AGENTSPEC-vue-11-SharedStateRendering.json",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -638,7 +638,7 @@
      "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
      "loom": "https://www.loom.com/share/5f60b81022bc45afb4c453e8e347c951",
      "narration": "narration/scripts/AGENTSPEC-vue-12-SharedStateReadonly.json",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -684,7 +684,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-13-HumanInTheLoop",
      "loom": "https://www.loom.com/share/886f71f5ac9543cf883e074715439d66",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -767,7 +767,7 @@
      "clip": "AGENTSPEC-vue-14-GovernedActions",
      "loom": "https://www.loom.com/share/5365f8b5043d4568bbbb00bb8e31e1c6",
      "narration": "narration/scripts/AGENTSPEC-vue-14-GovernedActions.json",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -791,8 +791,7 @@
     ],
     "note": [
      "page says the approval card shows when u ask the agent to send an email",
-     "asked to send an email",
-     "no approval card shows on agent spec"
+     "page shows no agent spec agent for it and agent spec has no interrupts"
     ]
    }
   },
@@ -819,7 +818,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-15-WebMcp",
      "loom": "https://www.loom.com/share/1b0d9e45add54cf3a452ad1d5c371583",
-     "filmed": "2026-12-07",
+     "filmed": "2026-12-06",
      "narration": "narration/scripts/AGENTSPEC-vue-15-WebMcp.json"
     }
    ],
@@ -872,7 +871,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-16-LangGraph",
      "loom": "https://www.loom.com/share/dbc8addb8b7245aebc0f30324ff9e2ea",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
@@ -904,7 +903,7 @@
      "text": null,
      "clip": "AGENTSPEC-vue-17-WayFlow",
      "loom": "https://www.loom.com/share/9831b02880564aaea440b6fc9146a516",
-     "filmed": "2026-12-07"
+     "filmed": "2026-12-06"
     }
    ],
    "review": {
