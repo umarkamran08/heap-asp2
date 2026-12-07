@@ -355,10 +355,26 @@ async function scrollInfo(target: Locator, text?: string): Promise<{ textY: numb
   return { textY, inner };
 }
 
+/**
+ * v2 notch size (px). Starts at ~54 px; when one wheel event costs a lot (CI's software-rendered
+ * browser: ~150 ms per event, so a 1.2k px burst of 54 px notches took seconds and the travel 14 s),
+ * the notch grows so a burst still takes ~0.45 s. Same bursts and rests, fewer, larger notches.
+ */
+let fastNotch = 54;
+const FAST_BURST_MS = 450;
+
 async function wheelBurst(page: Page, delta: number, fast = false): Promise<void> {
-  // v2 (fast): bigger notches (~54 px, a little uneven) and shorter rests between turns of the wheel.
-  await smoothWheelBurst(Math.round(delta), (d) => page.mouse.wheel(0, d), fast ? 46 + Math.random() * 16 : 18);
-  await sleep(fast ? 120 + Math.random() * 130 : 250 + Math.random() * 400);
+  if (!fast) {
+    await smoothWheelBurst(Math.round(delta), (d) => page.mouse.wheel(0, d), 18);
+    await sleep(250 + Math.random() * 400);
+    return;
+  }
+  // v2 (fast): bigger notches (a little uneven) and shorter rests between turns of the wheel.
+  const t0 = Date.now();
+  await smoothWheelBurst(Math.round(delta), (d) => page.mouse.wheel(0, d), fastNotch * (0.85 + Math.random() * 0.3));
+  const dt = Date.now() - t0;
+  if (Math.abs(delta) > 300 && dt > FAST_BURST_MS * 1.2) fastNotch = Math.min(240, fastNotch * (dt / FAST_BURST_MS));
+  await sleep(120 + Math.random() * 130);
 }
 
 /**

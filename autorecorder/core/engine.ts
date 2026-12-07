@@ -993,8 +993,9 @@ export class RecordingEngine {
         // copied in") is still being spoken: the page's code stays on screen until it ends
         // (2026-12-04: tabs flashed by in ~2 s and VERSIONS.md sat under the whole line).
         if (versionsTab) await voiceGate('versions');
-        // v2: the versions file opens under the tail of the `ide` line (its last ~2.5 s), not after it.
-        else await sleep(isFlowV2() ? Math.max(0, voiceHoldMs('ide') - 2500) : voiceHoldMs('ide'));
+        // v2: the versions file opens under the tail of the `ide` line (its last ~4 s: switch, scroll,
+        // a short look and the taskbar click all happen while it is still spoken), not after it.
+        else await sleep(isFlowV2() ? Math.max(0, voiceHoldMs('ide') - 4000) : voiceHoldMs('ide'));
       }
       if (idx > 0) {
         console.log(`   🖱️ Switching tab to ${basename(tabs[idx].filePath)} in VS Code...`);
