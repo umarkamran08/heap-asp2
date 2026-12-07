@@ -102,7 +102,14 @@ def label_cell(a, p):
 SIDEBARS = {}  # id(assignment) -> parsed doc-snapshot/sidebar.json of that repo
 
 
+#  owner 2026-12-08: only a few group heading rows stay (the rest cluttered the team doc: Basics,
+#  Chat, Threads, Controlled, Agent capabilities, Other pages ... were removed by hand).
+KEEP_GROUPS = {'custom look and feel', 'generative ui', 'shared state', 'human-in-the-loop', 'human in the loop'}
+
+
 def group_row(label, cols):
+    if label.replace('- ', '').strip().lower() not in KEEP_GROUPS:
+        return None
     return row([td(f'<b>{esc(label)}</b>').replace('<td ', f'<td colspan="{len(cols)}" ', 1)])
 
 
@@ -134,7 +141,7 @@ def sidebar_rows(a, pages, sb, cols, rc, center):
             if not tail:
                 warnings.append(f"{a['repo']}: not in the docs sidebar, listed last: " +
                                 ', '.join(q.get('id', '?') for q in pages if norm(q.get('docPath')) not in order))
-                out.append(group_row('Other pages', cols)); tail = True
+                tail = True  # 'Other pages' heading dropped (owner 2026-12-08)
             parts = ['Other pages']
         c = 0
         while c < min(len(cur), len(parts)) and cur[c] == parts[c]:
@@ -143,7 +150,9 @@ def sidebar_rows(a, pages, sb, cols, rc, center):
             for n in range(max(c, 0), len(parts)):
                 if n == c and parts[n] == last:
                     continue  # folder labelled by its own page (e.g. Components and surfaces): that page row heads it
-                out.append(group_row('- ' * max(0, n - 1) + parts[n], cols))  # folders 2+ deep indented like the sidebar
+                g = group_row('- ' * max(0, n - 1) + parts[n], cols)  # folders 2+ deep indented like the sidebar
+                if g:
+                    out.append(g)
         cur, last = list(parts), sbname.get(d)
         q = dict(p, child=0 if tail else max(0, len(parts) - 1))  # one '- ' per folder level below the section
         vals = [''] * len(cols)
@@ -177,7 +186,9 @@ def guides_table(a):
     for s in a['sections']:
         # owner 2026-11-23: grouping rows are one bold label across the whole row; no "Section" /
         # "Sub section" cells (they made an extra narrow column in the Google Doc). s['cells'] is ignored.
-        out.append(row([td(f'<b>{esc(s["label"])}</b>').replace('<td ', f'<td colspan="{len(cols)}" ', 1)]))
+        g = group_row(s['label'], cols)
+        if g:
+            out.append(g)
         page_rows(s['label'])
     out.append('</table>')
     return out
