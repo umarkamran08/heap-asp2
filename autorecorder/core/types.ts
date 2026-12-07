@@ -134,6 +134,14 @@ export interface PageDefinition {
   shape?: 'doc' | 'doc-terminal' | 'full';
 
   /**
+   * Opt-in trial (owner, 2026-12-07; AUTORECORDER §2c): `'v2'` films this ❌/⚠️ page with the v2
+   * finding flow (core/finding-flow.ts): no doc skim, the `evidence` line starts before a quick
+   * travel to each spot, no fixed pauses after `result`, a `waiting` line on slow replies, and the
+   * server-error terminal before Notepad. Unset = today's flow. Shape `full` only.
+   */
+  findingFlow?: 'v2';
+
+  /**
    * Shape `doc`: a URL the doc links to for a required piece, opened after the doc so its 404
    * shows (`dead-link` mark, plus a `dead-link` checkpoint ok when it answers HTTP >= 400).
    */

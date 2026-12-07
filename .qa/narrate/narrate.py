@@ -5,6 +5,7 @@ Rules for the script text: rules/packs/voice.md.
 
 Subcommands
   fit     <script> <timeline> [--clip C] [--audio-dir D]     slot/duration report, writes <clip>.fit.json
+                                                             (v2 takes, AUTORECORDER §2c: + voiceSync, exit 1 when it fails)
   tts     <script> [--audio-dir D]                           generate only the missing lines
   mix     <script> <clip.webm> <timeline> <out.mp4>          voice + steady room tone, no cuts
   rewrite <script> <timeline> --fit F [--out S] [--in-place] LLM-rewrite only the flagged lines
@@ -344,9 +345,88 @@ def compute_fit(script_p, timeline_p, audio_dir, clip_p=None, max_overlap=MAX_OV
             rows[-1]["note"] = OVERLAP_NOTE
     ok = not any(r["flag"] for r in rows)
     dropped = [r["at"] for r in rows if r.get("dropped")]
-    return {"clip": clip, **({"dropped": dropped} if dropped else {}), "script": os.path.abspath(script_p), "timeline": os.path.abspath(timeline_p),
-            "clipDuration": total, "clipDurationSource": total_src if total is not None else None,
-            "lead": LEAD, "wps": WPS, "maxOverlap": max_overlap, "maxGap": max_gap, "ok": ok, "lines": rows}
+    out = {"clip": clip, **({"dropped": dropped} if dropped else {}), "script": os.path.abspath(script_p), "timeline": os.path.abspath(timeline_p),
+           "clipDuration": total, "clipDurationSource": total_src if total is not None else None,
+           "lead": LEAD, "wps": WPS, "maxOverlap": max_overlap, "maxGap": max_gap, "ok": ok, "lines": rows}
+    # Opt-in v2 finding flow (AUTORECORDER §2c): the recorder writes page.findingFlow; only those takes
+    # get the voice-sync verdict, so every other clip's fit and CI outcome is unchanged.
+    if ((tl.get("page") or {}).get("findingFlow")) == "v2":
+        out["voiceSync"] = v2_voice_sync(segs, starts, durs, marks, total)
+    return out
+
+
+# ---------------------------------------------------------------- v2 voice sync
+
+V2_SPEC_PATH = os.path.join(HERE, "v2-marks.json")
+
+def load_v2_spec():
+    return load_json(V2_SPEC_PATH) if os.path.exists(V2_SPEC_PATH) else None
+
+def _base(at):
+    return at.partition("#")[0]
+
+def v2_voice_sync(segs, starts, durs, marks, total, spec=None):
+    """Voice-sync verdict for a v2 take (owner, 2026-12-07): fails on (1) a dropped line whose mark is not
+    optional (v2-marks.json `optional`: `waiting` on a quick reply, `server-error` with clean server logs),
+    (2) a required line missing from the script, (3) two placed lines overlapping, (4) more than maxGapS of
+    silence between lines (or after the last one) outside the agent wait (`sent` -> `result`).
+    Also reports voiced / silent seconds and the longest silence."""
+    spec = spec or load_v2_spec() or {}
+    max_gap, max_ov = float(spec.get("maxGapS", 4.0)), float(spec.get("maxOverlapS", 0.1))
+    optional = set(spec.get("optional", []))
+    issues = []
+    owner, cur = [], None
+    for sg in segs:
+        if sg["at"] != "+":
+            cur = sg["at"]
+        owner.append(cur)
+    name = lambda i: segs[i]["at"] if segs[i]["at"] != "+" else f"{owner[i]} +"
+    for i, t in enumerate(starts):
+        if t is None and _base(owner[i] or "") not in optional:
+            issues.append(f"dropped line '{name(i)}' (its mark is not in the take)")
+    labels = {_base(sg["at"]) for sg in segs if sg["at"] != "+"}
+    level = 1 if "notepad" in labels else 2
+    for r in (spec.get("required") or {}).get(f"level{level}", []):
+        if r not in labels:
+            issues.append(f"script has no '{r}' line (required on a level-{level} v2 clip)")
+    iv = sorted((t + LEAD, t + LEAD + durs[i], i) for i, t in enumerate(starts) if t is not None)
+    for (s0, e0, i0), (s1, e1, i1) in zip(iv, iv[1:]):
+        if e0 - s1 > max_ov:
+            issues.append(f"overlap {e0 - s1:.1f}s: '{name(i0)}' runs into '{name(i1)}' at {s1:.1f}s")
+    # Agent-wait windows: each `sent` mark up to the first `result` mark after it (+ the line's lead).
+    sents = [m["t"] for m in marks if m["label"] == "sent"]
+    results = [m["t"] for m in marks if m["label"] == "result"]
+    windows = []
+    for ts in sents:
+        tr = next((r for r in results if r >= ts), total if total is not None else ts)
+        windows.append((ts, tr + LEAD))
+    def outside(a, b):
+        cut = sum(max(0.0, min(b, w1) - max(a, w0)) for w0, w1 in windows)
+        return max(0.0, (b - a) - cut)
+    voiced, reach = 0.0, 0.0
+    for s0, e0, _ in iv:  # union of the voice intervals, clipped to the clip
+        e0 = min(e0, total) if total else e0
+        if e0 > max(s0, reach):
+            voiced += e0 - max(s0, reach)
+        reach = max(reach, e0)
+    gaps, end = [], 0.0
+    for k, (s0, e0, i0) in enumerate(iv):
+        end = max(end, e0)
+        nxt = iv[k + 1][0] if k + 1 < len(iv) else total
+        if nxt is None or nxt <= end:
+            continue
+        g = {"after": name(i0), "from": round(end, 2), "to": round(nxt, 2), "s": round(nxt - end, 2),
+             "outsideWait": round(outside(end, nxt), 2)}
+        gaps.append(g)
+        if g["outsideWait"] > max_gap:
+            issues.append(f"{g['outsideWait']:.1f}s of silence after '{g['after']}' ({g['from']:.1f}-{g['to']:.1f}s)"
+                          + (" before the clip ends" if k + 1 == len(iv) else ""))
+    head = iv[0][0] if iv else (total or 0.0)
+    silent = [head] + [g["s"] for g in gaps]
+    return {"flow": "v2", "ok": not issues, "issues": issues, "level": level,
+            "voicedS": round(voiced, 1), "silentS": round((total or 0.0) - voiced, 1) if total else None,
+            "longestSilenceS": round(max(silent), 1) if silent else 0.0, "gaps": gaps,
+            "maxGapS": max_gap, "maxOverlapS": max_ov}
 
 def print_fit(fit):
     print(f"\n{fit['clip']}  (clip {fit['clipDuration'] or '?'}s, ok={fit['ok']})")
@@ -358,6 +438,12 @@ def print_fit(fit):
         print(f"  {r['i']:>2} {r['at']:<16} {r['slotStart']:6.1f}-{r['slotEnd']:<6.1f} {r['slot']:6.1f} "
               f"{r['duration']:6.1f} {r['durationSource']:<9} {r['overlap']:5.1f} {r['gap']:5.1f}"
               f"{'  <-- ' + (r.get('note') or r['flag']).upper() if r['flag'] else ''}")
+    vs = fit.get("voiceSync")
+    if vs:
+        print(f"  v2 voice sync: {'ok' if vs['ok'] else 'FAIL (retake)'}  voiced {vs['voicedS']}s, silent {vs['silentS']}s, "
+              f"longest silence {vs['longestSilenceS']}s")
+        for x in vs["issues"]:
+            print(f"    - {x}")
 
 def cmd_fit(a):
     fit = compute_fit(a.script, a.timeline, a.audio_dir, a.clip, a.max_overlap, a.max_gap)
@@ -365,7 +451,7 @@ def cmd_fit(a):
     save_json(out, fit)
     print_fit(fit)
     print(f"wrote {out}")
-    return 0 if fit["ok"] else 1
+    return 0 if fit["ok"] and (fit.get("voiceSync") or {}).get("ok", True) else 1
 
 
 # ---------------------------------------------------------------- tts

@@ -3,7 +3,7 @@ import { isFast } from './fast';
 import { getGlobalCursorPos, humanGlide, idleNudge, sleep, smoothWheelBurst } from './overlays/cursor';
 import { rand } from './overlays/human';
 import { checkpoint, mark, probeText } from './timeline';
-import { voiceGate } from './voice';
+import { voiceGate, voiceHoldMs } from './voice';
 
 /**
  * Doc evidence in the doc step (error clips: doc → highlight → IDE → demo → Notepad).
@@ -94,8 +94,145 @@ export async function highlightDocEvidence(page: Page, items: DocEvidenceItem[])
   }
 }
 
+/**
+ * v2 finding flow (AUTORECORDER §2c, core/finding-flow.ts): no doc skim before this. Per spot, in order:
+ * the voice gate, then the `evidence` mark (so its line starts), THEN the hand travels there (a quick,
+ * slightly uneven wheel, or the "On this page" link for a far spot), drag-selects it and holds it
+ * until the line (and its `+` lines) has ended. Never throws.
+ */
+export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[]): Promise<void> {
+  if (!items.length || isFast()) return;
+  console.log(`   🔎 v2: line first, then a quick travel to each faulty doc text (${items.length} spot(s))...`);
+  for (const item of items) {
+    try {
+      await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
+      await voiceGate('evidence');
+      mark('evidence', item.text);
+      const t0 = Date.now();
+      const strict = !!(item.clickTab && item.tabStrict);
+      if (item.clickTab) await clickDocTab(page, item.clickTab, strict, true);
+      let target = (strict && (await findEvidence(page, item.text, true))) || (await findEvidence(page, item.text));
+      if (!target && (await revealHiddenMatch(page, item.text))) target = await findEvidence(page, item.text);
+      // v2: the text sits in a collapsed callout (<details>): travel to it and click it open, as a reader does.
+      if (!target && (await openDetailsFor(page, item.text))) target = await findEvidence(page, item.text);
+      void checkpoint('evidence', `doc shows "${item.text}"`, () => (target ? probeText(target) : null));
+      if (!target) {
+        console.warn(`   ⚠️ Evidence not found on the doc page ${page.url()}: "${item.text}"`);
+        await sleep(Math.max(800, voiceHoldMs('evidence')));
+        continue;
+      }
+      if (item.caption) console.log(`   👉 ${item.caption}`);
+      await travelTo(page, target, item.text);
+      let ok = await dragSelect(page, target, item.text);
+      if (!ok) {
+        // The page moved under the travel (late layout): one more short approach, then the drag.
+        await wheelIntoView(page, target, item.text, true);
+        ok = await dragSelect(page, target, item.text);
+      }
+      console.log(`   ⏱️ evidence travel + select: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      // Hold the selection for the line: short looks with small cursor nudges, never a frozen hand.
+      const until = Date.now() + Math.max(1500, voiceHoldMs('evidence'));
+      while (Date.now() < until) {
+        await sleep(Math.min(700 + rand() * 500, Math.max(0, until - Date.now())));
+        if (until - Date.now() > 400) await idleNudge(page);
+      }
+    } catch (e) {
+      console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
+    }
+  }
+}
+
+/** v2: open the closed <details> callout that holds `text` (travel to its summary, click). True if opened. */
+async function openDetailsFor(page: Page, text: string): Promise<boolean> {
+  const want = text.replace(/\s+/g, ' ').trim();
+  const n = await page
+    .evaluate((needle) => {
+      const all = Array.from(document.querySelectorAll('details:not([open])'));
+      for (let i = 0; i < all.length; i++) {
+        if ((all[i].textContent ?? '').replace(/\s+/g, ' ').includes(needle)) {
+          document.querySelectorAll('[data-autorecord-details]').forEach((e) => e.removeAttribute('data-autorecord-details'));
+          all[i].setAttribute('data-autorecord-details', '');
+          return 1;
+        }
+      }
+      return 0;
+    }, want)
+    .catch(() => 0);
+  if (!n) return false;
+  const summary = page.locator('[data-autorecord-details] > summary').first();
+  if (!(await summary.count())) return false;
+  console.log(`   📂 v2: evidence is in a collapsed callout: opening "${(await summary.innerText().catch(() => '')).trim().slice(0, 60)}"`);
+  await travelTo(page, summary);
+  const box = await summary.boundingBox().catch(() => null);
+  if (!box) return false;
+  const x = box.x + Math.min(box.width * 0.35, 140) + rand() * 40;
+  await humanGlide(page, x, box.y + box.height / 2);
+  await sleep(150 + rand() * 150);
+  await page.mouse.click(x, box.y + box.height / 2);
+  await sleep(500 + rand() * 200);
+  return true;
+}
+
+/** Beyond this distance (px) the "On this page" link is used first: wheeling it would take > ~3 s. */
+const TOC_JUMP_PX = 2000;
+
+/**
+ * v2: get `target` (or its `text`) to mid-screen fast, the way a reader who knows where it is does:
+ * a far spot via the "On this page" heading nearest to it (a click; the site scrolls), then quick,
+ * slightly uneven wheel bursts with now and then a small overshoot and settle. Never throws.
+ */
+export async function travelTo(page: Page, target: Locator, text?: string): Promise<void> {
+  try {
+    const vh = page.viewportSize()?.height ?? 900;
+    const box = await target.boundingBox().catch(() => null);
+    const ty = (text ? await textCentreY(target, text) : null) ?? (box ? box.y + Math.min(box.height, 120) / 2 : null);
+    if (ty != null && Math.abs(ty - vh * 0.5) > TOC_JUMP_PX) await jumpViaToc(page, target, ty - vh * 0.5);
+    await wheelIntoView(page, target, text, true);
+  } catch (e) {
+    console.warn(`   ⚠️ v2 travel failed: ${String(e).slice(0, 120)}`);
+  }
+}
+
+/** Click the "On this page" link of the heading closest to the target, if that saves real distance. */
+async function jumpViaToc(page: Page, target: Locator, dist: number): Promise<void> {
+  const hit = await target
+    .evaluate((el, d) => {
+      const ty = el.getBoundingClientRect().top;
+      const hs = Array.from(document.querySelectorAll('article h2[id], article h3[id], main h2[id], main h3[id]')) as HTMLElement[];
+      let best: HTMLElement | null = null;
+      let bestD = Infinity;
+      for (const h of hs) {
+        const dd = Math.abs(h.getBoundingClientRect().top - ty);
+        if (dd < bestD) { bestD = dd; best = h; }
+      }
+      if (!best || bestD > Math.abs(d) - 1200) return null;
+      const id = best.id;
+      const links = (Array.from(document.querySelectorAll('a[href="#' + CSS.escape(id) + '"]')) as HTMLElement[]).filter((a) => {
+        const r = a.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top > 70 && r.bottom < window.innerHeight - 50 && !best!.contains(a);
+      });
+      links.sort((a, b) => b.getBoundingClientRect().left - a.getBoundingClientRect().left); // the right-hand TOC
+      const a = links[0];
+      if (!a) return null;
+      const r = a.getBoundingClientRect();
+      return { x: r.left + Math.min(r.width / 2, 50 + Math.random() * 30), y: r.top + r.height / 2, id, label: (a.textContent || '').trim().slice(0, 60) };
+    }, dist)
+    .catch(() => null);
+  if (!hit) {
+    console.log('   ↪️ v2: no "On this page" link near the spot, wheeling all the way');
+    return;
+  }
+  console.log(`   🧭 v2: "On this page" -> ${hit.label}`);
+  await humanGlide(page, hit.x, hit.y);
+  await sleep(120 + rand() * 160);
+  await page.mouse.click(hit.x, hit.y);
+  // The site scrolls smoothly to the heading: let it land.
+  await sleep(150);
+  await settled(target);
+}
+
 /** `strict` (item.tabStrict): exact label, and no click when the tab is already selected. */
-async function clickDocTab(page: Page, label: string, strict = false): Promise<void> {
+async function clickDocTab(page: Page, label: string, strict = false, fast = false): Promise<void> {
   const tab = page.getByRole('tab', strict ? { name: label, exact: true } : { name: label }).first();
   let box = (await tab.count()) ? await tab.boundingBox().catch(() => null) : null;
   if (!box) {
@@ -106,7 +243,7 @@ async function clickDocTab(page: Page, label: string, strict = false): Promise<v
   // Tab scrolled off screen: wheel it into view first (a click there would land on nothing).
   const vh = page.viewportSize()?.height ?? 900;
   if (box.y < 60 || box.y + box.height > vh - 30) {
-    await wheelIntoView(page, tab);
+    await wheelIntoView(page, tab, undefined, fast);
     box = (await tab.boundingBox().catch(() => null)) ?? box;
   }
   await humanGlide(page, box.x + box.width / 2, box.y + box.height / 2);
@@ -218,9 +355,10 @@ async function scrollInfo(target: Locator, text?: string): Promise<{ textY: numb
   return { textY, inner };
 }
 
-async function wheelBurst(page: Page, delta: number): Promise<void> {
-  await smoothWheelBurst(Math.round(delta), (d) => page.mouse.wheel(0, d));
-  await sleep(250 + Math.random() * 400);
+async function wheelBurst(page: Page, delta: number, fast = false): Promise<void> {
+  // v2 (fast): bigger notches (~54 px, a little uneven) and shorter rests between turns of the wheel.
+  await smoothWheelBurst(Math.round(delta), (d) => page.mouse.wheel(0, d), fast ? 46 + Math.random() * 16 : 18);
+  await sleep(fast ? 120 + Math.random() * 130 : 250 + Math.random() * 400);
 }
 
 /**
@@ -229,7 +367,7 @@ async function wheelBurst(page: Page, delta: number): Promise<void> {
  * own scrollbar, wheel over that box until the line is inside it. Stops when the page can't move
  * further (target near the top/bottom), instead of looping on the spot.
  */
-async function wheelIntoView(page: Page, target: Locator, text?: string): Promise<void> {
+async function wheelIntoView(page: Page, target: Locator, text?: string, fast = false): Promise<void> {
   const vh = page.viewportSize()?.height ?? 900;
   const mid = vh * 0.5;
   let lastPageY: number | null = null;
@@ -245,7 +383,7 @@ async function wheelIntoView(page: Page, target: Locator, text?: string): Promis
       const { x, y } = getGlobalCursorPos();
       if (Math.abs(x - cx) > 40 || Math.abs(y - cy) > 40) await humanGlide(page, cx, cy);
       const want = ty - cy;
-      await wheelBurst(page, Math.sign(want) * Math.min(Math.abs(want), 420));
+      await wheelBurst(page, Math.sign(want) * Math.min(Math.abs(want), 420), fast);
       continue;
     }
     // 2. Otherwise move the page so the line (or the box) sits mid-screen.
@@ -260,9 +398,39 @@ async function wheelIntoView(page: Page, target: Locator, text?: string): Promis
     const pt = (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) ?? { x: 40, y: mid };
     const { x, y } = getGlobalCursorPos();
     if (Math.abs(x - pt.x) > 60 || Math.abs(y - pt.y) > 60) await humanGlide(page, pt.x, pt.y);
-    await wheelBurst(page, Math.sign(off) * Math.min(Math.abs(off), 300 + Math.random() * 200));
+    if (!fast) {
+      await wheelBurst(page, Math.sign(off) * Math.min(Math.abs(off), 300 + Math.random() * 200));
+      continue;
+    }
+    // v2: bursts up to ~0.9-1.2k px; on the last approach now and then a little too far, then back.
+    const cap = 900 + Math.random() * 300;
+    const last = Math.abs(off) <= cap;
+    const over = last && Math.abs(off) > 450 && Math.random() < 0.4 ? 50 + Math.random() * 80 : 0;
+    await wheelBurst(page, Math.sign(off) * (Math.min(Math.abs(off), cap) + over), true);
+    if (over) {
+      await sleep(80 + Math.random() * 120);
+      await wheelBurst(page, -Math.sign(off) * over * (0.8 + Math.random() * 0.25), true);
+    }
   }
-  await sleep(600);
+  if (!fast) {
+    await sleep(600);
+    return;
+  }
+  // v2: the wheel's own smooth scroll can still be easing: let the text come to rest before anyone
+  // measures it for the drag (a drag on moving text selected the wrong words in a local test).
+  await settled(target);
+  await sleep(120 + Math.random() * 120);
+}
+
+/** Wait (<= ~1.2 s) until the target stops moving on screen. */
+async function settled(target: Locator): Promise<void> {
+  let last = NaN;
+  for (let i = 0; i < 15; i++) {
+    const y = await target.evaluate((el) => el.getBoundingClientRect().top).catch(() => NaN);
+    if (Number.isNaN(y) || Math.abs(y - last) < 1) return;
+    last = y;
+    await sleep(80);
+  }
 }
 
 interface TextSpan { sx: number; sy: number; ex: number; ey: number }

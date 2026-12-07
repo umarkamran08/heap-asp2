@@ -9,6 +9,7 @@ import { checkExpectUi, logStep } from './ui-log';
 import { RUN_ERROR_QUIET_MS, RUN_QUIET_MS, endedSince, startRunWatch } from './run-watch';
 import { SURFACE_SELECTOR, checkpoint, logAction, mark, probeText } from './timeline';
 import { voiceGate, voiceHoldMs } from './voice';
+import { isFlowV2, V2_TIMING } from './finding-flow';
 import {
   type ActionContext,
   type DemoCheck,
@@ -162,6 +163,7 @@ async function waitForReply(
   const runSince = startTime - 5000;
   let startSig = '';
   let startSigAt = Date.now();
+  let waitingMarked = false;
   while (Date.now() - startTime < startTimeoutMs) {
     const status = await page
       .evaluate(({ bCount, sel, surfaceSel, uiBase }) => {
@@ -248,6 +250,15 @@ async function waitForReply(
           `The run ended with no reply (${Math.round((Date.now() - startTime) / 1000)}s in): the chat stopped running and no assistant message or UI appeared.`,
         );
       }
+    }
+    // v2 (AUTORECORDER §2c): one `waiting` line while no reply is on screen ~7 s after the send. A long
+    // voice gate here means the `sent` line covered the wait already: then no `waiting` mark.
+    if (isFlowV2() && !waitingMarked && Date.now() - startTime >= V2_TIMING.waitingAfterMs) {
+      waitingMarked = true;
+      const g0 = Date.now();
+      await voiceGate('waiting');
+      if (Date.now() - g0 < 1500) mark('waiting');
+      continue;
     }
     // Waiting for the first token: the hand is not frozen either.
     await idleDrift(page);
@@ -384,8 +395,10 @@ async function waitForReply(
   }
 
   // Step 4: Reading pause after response completes
-  console.log(`   📖 Reading completed response (pausing ${postWaitMs / 1000}s)...`);
-  await pause(postWaitMs, 0.2);
+  // v2: no fixed reading pause, only the `result` line's hold (the next segment's gate covers the rest).
+  const readMs = isFlowV2() ? Math.max(800, voiceHoldMs('result')) : postWaitMs;
+  console.log(`   📖 Reading completed response (pausing ${readMs / 1000}s)...`);
+  await pause(readMs, 0.2);
   return observed;
 }
 

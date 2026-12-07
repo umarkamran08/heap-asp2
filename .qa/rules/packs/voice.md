@@ -82,6 +82,19 @@ The clip is doc → IDE → demo and ends there: no evidence highlight, no Notep
 ## VOICE §5c. Doc-only and doc-terminal clips (AUTORECORDER §2b shapes A and B)
 About 4-6 lines: `doc` (page + framework, a problem on it), one `evidence` line per highlight saying what is missing or wrong there, then the reason the page can't work as written (`evidence +`). A `dead-link` line (shape A with `docLink`) says the link the page points to is dead. Shape B adds a `terminal` line on the error, in general terms. Level 1 continues with `notepad` (recap) and `+` (close); level 2 closes on the last line before. Never mention VS Code, "my project" or running the app.
 
+## VOICE §5d. Scripts for the v2 finding flow (opt-in trial)
+Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and style as VOICE §4-§7: casual, a few "umm"/"uh", no version numbers, no timing-specific lines. What changes is how each line is sized: **it has to cover the movement or wait that follows its mark**. The video waits for the voice, never the reverse. Short natural pauses (≤ 1-2 s) are fine. More than 4 s of silence outside the agent wait fails the take.
+
+- `doc`: covers the doc settling (~5-8 s).
+- `evidence` (one per spot): starts **before** the travel, so it covers the travel (≤ ~3 s), the drag and the hold (~8-10 s). Say what's wrong there.
+- `ide` + `ide +`: together cover the IDE tabs (~10 s on a three-tab page). The `+` may close with a casual versions remark, since VERSIONS.md opens under its tail.
+- React Native demo: `demo` (short), then `action` (the engine's own mark when the mirror is up). It covers the app opening (~10 s): what's on the screen. Then `action#2` covers paste + send (~8 s): what I'm asking and what should happen.
+- `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `result` + `+`.
+- `server-error` (only when a server prints an error): what the terminal shows, in general terms.
+- `notepad` + closing `+`.
+
+Allowed labels, required lines per level, the optional ones and the closing `+` rule: `narrate/v2-marks.json`, checked before the run (plan job) and after it (`narrate.py fit` → `voiceSync`).
+
 ## VOICE §5b. Worked example (Google ADK React, Components page)
 Problem: the section has agent code for other frameworks only, no Google ADK agent. The tester added the ADK agent (`ADDED:`). Demo: asked for a component, nothing renders, the reply is plain text. Full ❌ clip, one way to write it:
 

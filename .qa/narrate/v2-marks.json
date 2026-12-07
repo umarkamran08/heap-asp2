@@ -1,0 +1,25 @@
+{
+  "flow": "v2",
+  "about": "Opt-in v2 finding flow (AUTORECORDER §2c, VOICE §5d): which script lines the v2 take can carry and must carry. Read by tools/evidence_check.mjs (plan job: a v2 page whose script breaks these is held) and narrate.py fit (the take: voice-sync checks). Labels are matched without their #n suffix.",
+  "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "sent", "waiting", "result", "server-error", "notepad", "covers"],
+  "optional": ["waiting", "server-error"],
+  "required": {
+    "level1": ["doc", "evidence", "ide", "demo", "result", "notepad"],
+    "level2": ["doc", "ide", "demo", "result"]
+  },
+  "forbidden": {
+    "level1": [],
+    "level2": ["evidence", "notepad"]
+  },
+  "closingPlusAfter": {
+    "level1": "notepad",
+    "level2": "result"
+  },
+  "promptLine": {
+    "web": "action",
+    "react-native": "action#2"
+  },
+  "maxGapS": 4.0,
+  "maxOverlapS": 0.1,
+  "waitWindows": [["sent", "result"]]
+}

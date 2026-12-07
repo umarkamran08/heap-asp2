@@ -24,6 +24,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | AUTORECORDER | AUTORECORDER §2. Finding clips (❌ / ⚠️ pages) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §2a. One clip for several pages with the same error | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §2b. Clip shape by failure type | [packs/clip.md](packs/clip.md) |
+| AUTORECORDER | AUTORECORDER §2c. v2 finding flow (opt-in trial) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §3. Working clips (✅ pages) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §4. Timeline marks | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §5. Reference implementation (copy when porting) | [packs/clip.md](packs/clip.md) |
@@ -36,6 +37,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | VOICE | VOICE §5a. Short script (level 2: already reported) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §5c. Doc-only and doc-terminal clips (AUTORECORDER §2b shapes A and B) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §5b. Worked example (Google ADK React, Components page) | [packs/voice.md](packs/voice.md) |
+| VOICE | VOICE §5d. Scripts for the v2 finding flow (opt-in trial) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §6. Reuse | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §7. Review and checks before handing a clip over | [packs/voice.md](packs/voice.md) |
 | REPORT | (intro) | [packs/report.md](packs/report.md) |

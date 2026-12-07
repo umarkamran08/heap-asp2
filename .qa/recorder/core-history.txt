@@ -132,3 +132,9 @@ d2aae3924cf26cc7  engine.ts
 eb770a047417992a  doc-evidence.ts
 # before VERSIONS.md was forced to the last tab and the code tabs held for the ide line (2026-12-04)
 0543454949a946fc  engine.ts
+# before the opt-in v2 finding flow (findingFlow: 'v2', 2026-12-07)
+8d0ff3a2d3f7d887  engine.ts
+fe4f576f3ab888e2  doc-evidence.ts
+34f75847a17c5a75  actions.ts
+8210223a8a6ba3b1  timeline.ts
+c360a3cc600a909a  types.ts

@@ -11,7 +11,7 @@ Needs Python 3.9+, `requests` + `ormsgpack` (only for `tts`), `ffmpeg`/`ffprobe`
 
 | Command | Where | Needs |
 |---|---|---|
-| `fit` | CI + local | nothing secret. Uses saved audio when the cache key resolves, else estimates (words / 2.5) |
+| `fit` | CI + local | nothing secret. Uses saved audio when the cache key resolves, else estimates (words / 2.5). On a v2 take (timeline `page.findingFlow: "v2"`, AUTORECORDER §2c) it adds `voiceSync` (overlap, > 4 s silence outside `sent` → `result`, dropped non-optional line, missing required line; rules in `v2-marks.json`) and exits 1 when that fails; voiced / silent seconds and the longest silence are in it too |
 | `mix` | CI + local | saved audio for every line (fails otherwise), ffmpeg. No key, no reference wav |
 | `voice-id` | local (once) | the reference wav; writes `narration/voice.json` for CI |
 | `tts` | **local only** | Fish key + reference wav/transcript. In CI it only succeeds when every line is already cached (no Fish call); a missing line exits with "tts runs locally only" |

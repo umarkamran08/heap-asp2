@@ -37,7 +37,8 @@ import { firstCursorMoveS, getGlobalCursorPos, humanClick, humanGlide, humanScro
 import { between, jitter, pause, seedTake } from './overlays/human';
 import { carryCursorToNextPage, clickTaskbarApp, ensureOverlays, IDE_ROUTE_PATH, installOverlayInitScript, TERMINAL_ROUTE_PATH } from './overlays/taskbar';
 import { timeoutsFor } from './timeouts';
-import { docEvidenceFor, dragSelect, highlightDocEvidence, type DocEvidenceItem } from './doc-evidence';
+import { docEvidenceFor, dragSelect, highlightDocEvidence, highlightDocEvidenceV2, travelTo, type DocEvidenceItem } from './doc-evidence';
+import { armBeforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, SERVER_ERROR_MARK } from './finding-flow';
 import { type ActionContext, type PageRecordConfig, type RecorderTimeouts } from './types';
 
 /** Optional repo hook: readies the demo off camera while the doc and IDE play (React Native: cold-starts the app on the page). */
@@ -127,9 +128,11 @@ async function docScrollTop(page: Page): Promise<number> {
  */
 export async function scrollDocCodeBlockIntoView(
   page: Page,
+  opts: { scroll?: boolean } = {},
 ): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  const doScroll = opts.scroll !== false;
   const found = await page
-    .evaluate((sel) => {
+    .evaluate(({ sel, doScroll }) => {
       const scroller = ((window as any).__autorecordScroller as HTMLElement | null) ?? null;
       const pres = Array.from(document.querySelectorAll(sel)).filter((el) => {
         const r = el.getBoundingClientRect();
@@ -139,18 +142,18 @@ export async function scrollDocCodeBlockIntoView(
       if (!pre) return false;
       const r = pre.getBoundingClientRect();
       const wanted = 160; // where the block's top should land
-      if (scroller) scroller.scrollTo({ top: scroller.scrollTop + r.top - wanted, behavior: 'smooth' });
-      else window.scrollTo({ top: window.scrollY + r.top - wanted, behavior: 'smooth' });
+      if (doScroll && scroller) scroller.scrollTo({ top: scroller.scrollTop + r.top - wanted, behavior: 'smooth' });
+      else if (doScroll) window.scrollTo({ top: window.scrollY + r.top - wanted, behavior: 'smooth' });
       (window as any).__autorecordDocCode = pre;
       // The match is often the block's wrapper (title bar, "Copy" button): select inside its <pre>.
       const code = (pre.tagName === 'PRE' ? pre : pre.querySelector('pre')) ?? pre;
       document.querySelectorAll('[data-autorecord-doc-code]').forEach((e) => e.removeAttribute('data-autorecord-doc-code'));
       code.setAttribute('data-autorecord-doc-code', '');
       return true;
-    }, SELECTORS.docCodeBlock)
+    }, { sel: SELECTORS.docCodeBlock, doScroll })
     .catch(() => false);
   if (!found) return null;
-  await sleep(900);
+  if (doScroll) await sleep(900);
   return page
     .evaluate(() => {
       const pre = (window as any).__autorecordDocCode as HTMLElement | null;
@@ -820,6 +823,22 @@ export class RecordingEngine {
         console.warn(`   ⚠️ Doc page height still changing after 6s; scrolling anyway.`);
       }
 
+      // v2 finding flow (AUTORECORDER §2c): no whole-page skim. Each evidence line starts first, then
+      // the hand travels straight to its spot; with no evidence (level 2), straight to the first code block.
+      if (isFlowV2()) {
+        if (evidence.length) {
+          await highlightDocEvidenceV2(page, evidence);
+        } else if (await scrollDocCodeBlockIntoView(page, { scroll: false })) {
+          await travelTo(page, page.locator('[data-autorecord-doc-code]').first());
+          const box = await scrollDocCodeBlockIntoView(page, { scroll: false });
+          if (box) await dragSelectDocCode(page, box);
+          await pause(500);
+        }
+        console.log(`   🖱️ Switching to ${nextApp} via Windows 11 Taskbar...`);
+        await clickTaskbarApp(page, nextApp, navigateNext);
+        return null;
+      }
+
       // Skim the whole page to the bottom in wheel bursts, so the clip shows
       // all of the doc, then come back up to its first code block.
       console.log(`   Skimming the doc page to the bottom...`);
@@ -974,7 +993,8 @@ export class RecordingEngine {
         // copied in") is still being spoken: the page's code stays on screen until it ends
         // (2026-12-04: tabs flashed by in ~2 s and VERSIONS.md sat under the whole line).
         if (versionsTab) await voiceGate('versions');
-        else await sleep(voiceHoldMs('ide'));
+        // v2: the versions file opens under the tail of the `ide` line (its last ~2.5 s), not after it.
+        else await sleep(isFlowV2() ? Math.max(0, voiceHoldMs('ide') - 2500) : voiceHoldMs('ide'));
       }
       if (idx > 0) {
         console.log(`   🖱️ Switching tab to ${basename(tabs[idx].filePath)} in VS Code...`);
@@ -1016,8 +1036,8 @@ export class RecordingEngine {
       // dwell rather than on top of it; the take stays the same length.
       await pause(
         versionsTab
-          ? Math.max(1500, opts.dwellMs, voiceHoldMs('versions'))
-          : tabs[idx].scrollOnly ? Math.max(1500, opts.dwellMs) : plain ? Math.max(1100, opts.dwellMs) : Math.max(400, opts.dwellMs - dragMs),
+          ? Math.max(isFlowV2() ? 1000 : 1500, opts.dwellMs, voiceHoldMs('versions'))
+          : tabs[idx].scrollOnly ? (isFlowV2() ? 1200 : Math.max(1500, opts.dwellMs)) : plain ? Math.max(1100, opts.dwellMs) : Math.max(400, opts.dwellMs - dragMs),
       );
 
       for (const b of blocks) {
@@ -1159,6 +1179,14 @@ export class RecordingEngine {
     logs: LogSource[],
     logsDir: string,
     demoUrl = '',
+    opts: {
+      /** Write the error log only, no terminal (v2: the terminal already had its turn before Notepad). */
+      logOnly?: boolean;
+      /** Runs right before the window opens, only when a terminal will show (v2: voice gate + mark). */
+      beforeOpen?: () => Promise<void>;
+      /** How long to hold on the error once it is on screen (default: 3.5 s server / 2.5 s shell). */
+      holdMs?: () => number;
+    } = {},
   ): Promise<void> {
     let evidence;
     try {
@@ -1169,7 +1197,7 @@ export class RecordingEngine {
       console.warn(`   Evidence note: could not write the error log: ${e}`);
       return;
     }
-    if (page.isClosed()) return;
+    if (page.isClosed() || opts.logOnly) return;
     // The server's own terminal when start-all.sh ran it in a PTY (.qa/tools/ptyrun.cjs):
     // the real output, live, nothing typed. Otherwise a shell reading the logs (below).
     // The demo URL names the dev server serving this page (a compile error standing there counts).
@@ -1180,6 +1208,7 @@ export class RecordingEngine {
       console.log('   🖥️  No server printed an error during this take: no terminal shown');
       return;
     }
+    if (opts.beforeOpen) await opts.beforeOpen();
     const server = findServerTerminal(logs, takeText);
     if (server && server.hasError) {
       const abort = { aborted: false };
@@ -1235,7 +1264,7 @@ export class RecordingEngine {
               }
             }
             // Hold on the screen so it can be read before the clip ends.
-            await sleep(3500);
+            await sleep(opts.holdMs ? opts.holdMs() : 3500);
           })(),
           sleep(60_000).then(() => {
             throw new Error('server terminal did not finish in 60s');
@@ -1319,7 +1348,7 @@ export class RecordingEngine {
             console.log(`   📝 Failure terminal cast: ${castFile}`);
           } catch {}
           // Hold on the last output so it can be read before the clip ends.
-          await sleep(2500);
+          await sleep(opts.holdMs ? opts.holdMs() : 2500);
         })(),
         sleep(90_000).then(() => {
           throw new Error('failure terminal did not finish in 90s');
@@ -1773,6 +1802,8 @@ export class RecordingEngine {
     // AUTORECORDER §2b: a doc / doc-terminal take has no app, so nothing to prepare or boot.
     const shape = config.shape ?? 'full';
     const shaped = shape !== 'full';
+    // AUTORECORDER §2c: opt-in v2 finding flow, full-shape pages only; cleared for every other page.
+    setFindingFlow(!shaped && !config.docOnly ? config.findingFlow : undefined);
     const findings = shaped ? loadFindings() : undefined;
     const demoReady = prepareDemo && !config.docOnly && !shaped
       ? prepareDemo(config, this.rootDir).catch((e) => console.warn(`   ⚠️ demo prepare failed: ${e instanceof Error ? e.message : String(e)}`))
@@ -1847,7 +1878,7 @@ export class RecordingEngine {
     setTimelinePage(
       config.id,
       config.docUrl,
-      shaped ? { shape, level: findings!.KNOWN_ISSUE.has(config.id) ? 2 : 1 } : undefined,
+      shaped ? { shape, level: findings!.KNOWN_ISSUE.has(config.id) ? 2 : 1 } : isFlowV2() ? { findingFlow: 'v2' } : undefined,
     );
     loadVoicePlan(this.rootDir, config.id, config.filename ?? config.id); // Notepad stays up for its voice-over
 
@@ -2070,6 +2101,20 @@ export class RecordingEngine {
         await startUiLog(page);
         await startRunWatch(page);
         setExpectUi(config.expectUi);
+        // v2 (AUTORECORDER §2c): a server's error terminal comes after `result` and before Notepad. The
+        // page action calls beforeNotepad(); it shows only when a server printed an error this take.
+        if (isFlowV2()) {
+          armBeforeNotepad(async (p) => {
+            const err = actionFailures.join('; ') || 'finding take (v2): terminal before the note';
+            await this.showFailureEvidence(p, config.id, err, console_?.entries ?? [], logSources, logsDir, config.demoUrl, {
+              beforeOpen: async () => {
+                await voiceGate(SERVER_ERROR_MARK);
+                mark(SERVER_ERROR_MARK, err.slice(0, 160));
+              },
+              holdMs: () => Math.max(2500, voiceHoldMs(SERVER_ERROR_MARK)),
+            });
+          });
+        }
         await voiceGate('action');
         mark('action');
         await repoActions.executePageAction(page, config, this.rootDir, ctx);
@@ -2080,7 +2125,7 @@ export class RecordingEngine {
         }
 
         console.log(`✅ Demo execution completed for ${config.id}.`);
-        await pause(1500);
+        await pause(isFlowV2() ? 300 : 1500); // v2: no fixed beat after the demo (the voice holds it)
       } catch (e) {
         await checkExpectUi(page, 'end').catch(() => {}); // no-op when the action already ended
         const msg = `Demo step failed: ${diagnoseError(e, config.demoUrl)}`;
@@ -2117,8 +2162,12 @@ export class RecordingEngine {
       await voiceTail().catch(() => {}); // the last line (e.g. a level-2 demo ending) plays out
       if (recordError) {
         mark('failure', recordError.slice(0, 160));
-        await this.showFailureEvidence(page, config.id, recordError, console_?.entries ?? [], logSources, logsDir, config.demoUrl);
+        // v2: the terminal had its turn before Notepad (shown or not needed); only the error log is written here.
+        await this.showFailureEvidence(page, config.id, recordError, console_?.entries ?? [], logSources, logsDir, config.demoUrl, {
+          logOnly: isFlowV2() && beforeNotepadRan(),
+        });
       }
+      armBeforeNotepad(null);
 
       finalSavedFilename = await this.closeStage(
         browser,

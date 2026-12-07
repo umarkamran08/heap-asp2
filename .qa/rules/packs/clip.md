@@ -70,6 +70,34 @@ The doc → IDE → demo order (AUTORECORDER §2) is only for failures that show
 - Shapes A and B never show the harness's fill-in code. If a full harness build exists, it stays in the repo, but the clip doesn't run it.
 - The gate (`tools/gate.py`) and clip checks require by shape: A needs `evidence` (+ `notepad` on level 1); B needs `evidence` and `terminal` (+ `notepad` on level 1); C as AUTORECORDER §2.
 
+## AUTORECORDER §2c. v2 finding flow (opt-in trial)
+**Trial only (owner, 2026-12-07).** A full-shape ❌/⚠️ page opts in with `findingFlow: 'v2'` in its `pages.config.ts` entry. Every other page records as in AUTORECORDER §2. The owner watches the sample (heap-ntg4 Frontend Tools) before any rollout. Code: `core/finding-flow.ts`.
+
+The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceGate` before every mark, `voiceHoldMs` after, and each movement starts after its line's mark, so the line covers the movement.
+
+1. **Doc:** no skim to the bottom, no whole-page glance. The doc settles (≤ 6 s, under the `doc` line). Then, for each evidence spot in order: the `evidence` mark fires, so its line starts, **then** the hand travels there the way a reader goes to a part they already know:
+   - quick, slightly uneven wheel bursts (≈ 54 px notches, up to ~1.2k px, 120-250 ms rests), now and then a small overshoot and settle;
+   - for a spot 2000 px or more away, a click on the nearest "On this page" heading first;
+   - a collapsed callout (`<details>`) holding the text is clicked open.
+
+   Then the text is drag-selected and held until the line and its `+` lines end. Level 2 with no evidence travels straight to the first code block and selects it.
+2. **IDE:** as AUTORECORDER §2 (`added` blocks held for their lines). VERSIONS.md opens under the last ~2.5 s of the `ide` line (or its `+`) and is held ~1 s.
+3. **Demo:** as today, but the voice covers the waits.
+   - A `waiting` mark fires ~7 s after `sent` while no reply is on screen (web and React Native).
+   - React Native: once a reply is seen, the screen only has to stay still ~3.5 s, and polling continues while the `result` line plays.
+   - After `result` there is only the line's hold, no fixed 4 s + 1.5 s pauses.
+4. **Failure terminal:** when a server printed an error this take, it shows after `result` and before Notepad, under its own voiced `server-error` mark (the page action calls `beforeNotepad(page)` before `voiceGate('notepad')`). With clean server logs (the failure is only in the demo, e.g. an RN red box) there is no terminal. Nothing follows Notepad.
+5. **Notepad:** as AUTORECORDER §2.
+6. **Compile/build-error shape (specified, not built yet):** doc → evidence → IDE → a terminal with the real compile error (no browser) → Notepad. The "break the build" hook starts at take start, so the rebuild runs while the doc and IDE are narrated. Marks: `doc`, `evidence`…, `ide`, `server-error`, `notepad`.
+
+**Checks (v2 pages only, VOICE §5d):**
+- The plan job (`tools/evidence_check.mjs`) holds a v2 page whose narration script breaks `narrate/v2-marks.json`.
+- `narrate.py fit` adds a `voiceSync` verdict. CI's clip checks (`checks/batch.py`, through `ci_post.py`) fail the take with `voice sync (v2, retake)` when any of these happen:
+  - two lines overlap;
+  - more than 4 s of silence outside the agent wait (`sent` → `result`);
+  - a line is dropped (except `waiting` / `server-error`).
+- There is no automatic retake yet. The summary marks the clip for one.
+
 ## AUTORECORDER §3. Working clips (✅ pages)
 - **Every clip, ✅ and ❌/⚠️, shows `VERSIONS.md`:** the core appends it as the last IDE tab (scrolled ~3 s, never selected) unless the page lists it already; missing locally → skipped with a log line. No mark unless the script has a `versions` line (VOICE §4): then it gets a `versions` mark and holds until the line ends.
 
@@ -77,7 +105,7 @@ The doc → IDE → demo order (AUTORECORDER §2) is only for failures that show
 - Exception: temperature-only pages get the temperature line highlighted and a short "temp issue" note (QA-RULES §7).
 
 ## AUTORECORDER §4. Timeline marks
-- Every clip emits a mark at the start of each segment with `mark(label, detail?)` from `core/timeline.ts`. Labels in use: `doc`, `ide`, `added` (one per added-code block inside `ide`, detail = `<file>: <first line>`), `terminal`, `demo`, `action`, `click`, `sent` (the prompt went out), `waiting` (React Native: once, ~8 s after the send while the screen is unchanged), `result` (the reply was judged: finished, given up on or never came), `error`, `evidence` (one per highlighted snippet, detail = the text), `dead-link` (shape `doc` with `docLink`: the 404 page opens), `versions` (the IDE opens the versions file, only when the script voices it), `notepad`, `notepad-closed`, `failure` (failed take: the error terminal follows), `end`.
+- Every clip emits a mark at the start of each segment with `mark(label, detail?)` from `core/timeline.ts`. Labels in use: `doc`, `ide`, `added` (one per added-code block inside `ide`, detail = `<file>: <first line>`), `terminal`, `demo`, `action`, `click`, `sent` (the prompt went out), `waiting` (React Native: once, ~8 s after the send while the screen is unchanged), `result` (the reply was judged: finished, given up on or never came), `error`, `evidence` (one per highlighted snippet, detail = the text), `dead-link` (shape `doc` with `docLink`: the 404 page opens), `versions` (the IDE opens the versions file, only when the script voices it), `notepad`, `notepad-closed`, `failure` (failed take: the error terminal follows), `end`, `server-error` (v2 finding flow only, AUTORECORDER §2c: the server's error terminal before Notepad).
 - Finding clip order: `doc` → `evidence` (inside the doc segment, before `ide`) → `ide` → `added` (each added block) → `demo` → `action` → `sent` → `waiting` → `result` → `notepad` → `notepad-closed` → `end`. On React Native the engine emits its own `action` first, so the prompt's is `action#2`.
 - **Key moments are events, not marks:** the core logs `step` (prompt sent, reply started, reply finished, and every `waitStep(page, target, label)` in a page action; `step-missing` when it times out), `click` (every demo click, with the clicked element's name, a keyframe just before and ~0.6 s after) and `ui` (meaningful UI changes from an observer on the demo page: buttons, inputs, images/iframes/canvas, surfaces, error banners, text changes outside the chat; ≤ 30 per clip), each with a keyframe. Marks cut segments, so these stay events (`<clip>.events.jsonl`; the probe's `result.json` `ui` / `steps`). Schema: `qa-kit/recorder/SCHEMA.md`.
 - **Run end from the network:** `core/run-watch.ts` reads the run POST's stream (AG-UI `RUN_FINISHED` / `RUN_ERROR`, or the response ending) and logs `run-started` / `run-finished` / `run-error` steps. The core reply wait (probe and take) gives up once the run has ended and the screen stayed still for `runQuietMs` (default 8 s, 3 s after an error), logging `run-finished-nothing-rendered` or `run-error: <message>`; the reply checkpoint still fails. Page actions race their own element waits with `waitForUiOrRunEnd(page, target, { timeoutMs })`. No browser network (React Native emulator): no-op.

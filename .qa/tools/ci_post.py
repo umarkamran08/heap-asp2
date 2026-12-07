@@ -106,6 +106,10 @@ def narrate(root, videos, out, pages, py):
             row["flags"] = [f"{l['at']}:{l['flag']}" for l in fit["lines"] if l.get("flag")]
             # A line whose mark is not in this take is left out of the mix (owner, 2026-11-25).
             row["flags"] += [f"{l['at']}:dropped (no mark)" for l in fit["lines"] if l.get("dropped")]
+            # v2 finding flow (AUTORECORDER §2c): the voice-sync verdict marks the take for a retake.
+            vs = fit.get("voiceSync")
+            if vs and not vs.get("ok", True):
+                row["flags"] += [f"voice-sync (v2, retake): {x}" for x in vs.get("issues", [])]
             row["noAudio"] = [l["at"] for l in fit["lines"]
                               if not l.get("dropped") and l.get("durationSource", "").startswith("estimate")]
         elif rc == 2:
@@ -205,6 +209,10 @@ def checks(root, videos, out, pages, py, reuse=()):
         st = pages.get(name, {}).get("status")
         if st:
             item["expect_status"] = st
+        # v2 takes: the narration fit's voice-sync verdict joins the clip's checks (batch.py).
+        fit_p = out / "narration" / f"{name}.fit.json"
+        if fit_p.exists():
+            item["fit"] = str(fit_p)
         manifest.append(item)
     cout = out / "checks"
     cout.mkdir(parents=True, exist_ok=True)

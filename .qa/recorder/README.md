@@ -105,6 +105,25 @@ terminal follow. The terminal session is saved as `videos/logs/<page-id>.termina
 may keep its full harness build (route, `ideFile`); the clip just doesn't run it. Probe mode is
 unchanged (it drives the demo route).
 
+## v2 finding flow (opt-in trial, AUTORECORDER §2c)
+
+`PageDefinition.findingFlow: 'v2'` (full shape only; unset = today's flow). `core/finding-flow.ts` holds the
+per-take flag (`setFindingFlow` at the start of every `recordPage`, `isFlowV2()` for shared helpers and repo
+actions; off in probe mode), the `server-error` mark name, the v2 timings and the pre-Notepad hook.
+
+| Step | v2 behaviour | Where |
+|---|---|---|
+| Doc | no skim; per spot: `voiceGate('evidence')` → `mark('evidence')` → `travelTo` (fast wheel, "On this page" link beyond 2000 px, overshoot-and-settle now and then; a closed `<details>` holding the text is clicked open) → `dragSelect` → hold `voiceHoldMs('evidence')`. No evidence: travel to the first code block and select it | `doc-evidence.ts` `highlightDocEvidenceV2`, `travelTo`; `engine.ts` `showDocPage` |
+| IDE | VERSIONS.md opens ~2.5 s before the `ide` line (and its `+`) ends, held ~1 s | `engine.ts` `showIde` |
+| Demo (web) | `waiting` ~7 s after the send while no reply; after `result` only `max(0.8 s, voiceHoldMs('result'))`; no 1.5 s beat after the action | `actions.ts` `waitForReply`; `engine.ts` |
+| Demo (RN) | in the repo's `actions/android.actions.ts`: `waiting` at 7 s, post-reply settle 3.5 s while the `result` line plays, no fixed minimum hold | per repo (heap-ntg4 has it) |
+| Terminal | `armBeforeNotepad` (engine) + `beforeNotepad(page)` (page action, before `voiceGate('notepad')`): the failure terminal under `server-error`, only when a server printed an error; held for that line. The end-of-take terminal is then skipped (error log only). A v2 page whose action never calls `beforeNotepad` keeps the end-of-take terminal | `finding-flow.ts`, `engine.ts` `showFailureEvidence` (`beforeOpen`, `holdMs`, `logOnly`) |
+
+Specified, not built: a compile/build-error shape (doc → evidence → IDE → the real compile error in a
+terminal, no browser → Notepad; the break-the-build hook starts at take start so the rebuild runs while
+doc and IDE are narrated). Checks: `narrate/v2-marks.json` (plan job: `tools/evidence_check.mjs`; take:
+`narrate.py fit` → `voiceSync`, failed → `checks/batch.py` issue `voice sync (v2, retake)`).
+
 ## Doc evidence in the doc step (error clips)
 
 Order for ❌/⚠️ clips: doc (skim, doc snippet selected, then each faulty text drag-selected and

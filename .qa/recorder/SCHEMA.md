@@ -47,6 +47,8 @@ the recorded page is created, which is when Playwright starts the video.
   `full`), and `level` is the page's finding level from `assignment.json` (1, or 2 = `KNOWN_ISSUE`).
   Full takes write neither. `checks/checks.py` reads them to pick the required segments; `tools/gate.py`
   reads the same config `shape` through `evidence_check.mjs --dump`.
+- `page.findingFlow` — `"v2"` only on a take of a page with `findingFlow: 'v2'` (opt-in trial,
+  AUTORECORDER §2c); absent otherwise. `narrate.py fit` adds its `voiceSync` verdict only for those.
 - `marks` — in time order. Repeats are allowed; narration addresses the n-th one as `label#n`
   (1-based, e.g. `demo#2`).
 - `checkpoints` — in time order. `observed` is the text the probe read (trimmed, ≤ 500 chars),
@@ -75,7 +77,8 @@ the recorded page is created, which is when Playwright starts the video.
 | `evidence` | One faulty doc text drag-selected and held (`detail` = the text); one per spot. Emitted by the engine's doc step (after `doc`, before `ide`) for pages with finding evidence; older repo actions may still emit it after the demo |
 | `notepad` | Notepad opens and the note is typed |
 | `notepad-closed` | Notepad closed |
-| `failure` | The take failed; the error terminal (failure evidence) follows (`detail` = error, ≤ 160 chars) |
+| `failure` | The take failed; the error terminal (failure evidence) follows (`detail` = error, ≤ 160 chars). v2 finding flow: only the error log follows (the terminal had its turn before Notepad) |
+| `server-error` | (v2 finding flow only, AUTORECORDER §2c) a server printed an error this take: its terminal opens after `result` and before Notepad (`detail` = the take's error). Voiced; distinct from `terminal`, which is the dev-server boot replay or a `doc-terminal` command |
 | `end` | Last mark, just before the page closes |
 
 Consumers should treat unknown labels as opaque rather than reject them.
