@@ -18,6 +18,10 @@
    "text": "This is my project, umm, the weather card and the hook you see here are straight from the doc."
   },
   {
+   "at": "+",
+   "text": "And then the app file just wraps it all in the provider, umm, and the agent's the usual one."
+  },
+  {
    "at": "versions",
    "text": "And these are the versions it installed today."
   },
