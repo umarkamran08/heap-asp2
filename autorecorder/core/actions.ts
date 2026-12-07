@@ -502,7 +502,8 @@ export async function sendPrompt(
       // Sometimes one slip, corrected at once (planTypo: ~1 in 3 prompts, seeded).
       const typo = planTypo(prompt);
       await humanType(page, prompt, {
-        charDelayMs: 95, // slower, like a person (owner, 2026-11-09)
+        // slower, like a person (owner, 2026-11-09); v2: human pace but not slow (owner, 2026-12-07)
+        charDelayMs: isFlowV2() ? 75 : 95,
         typo,
         onTypo: () => typo && logAction('typo', inputSelector, 'ok', { at: typo.index, wrong: typo.wrong, right: prompt[typo.index] }),
       });

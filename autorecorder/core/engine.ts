@@ -2107,7 +2107,14 @@ export class RecordingEngine {
         // page action calls beforeNotepad(); it shows only when a server printed an error this take.
         if (isFlowV2()) {
           armBeforeNotepad(async (p) => {
-            const err = actionFailures.join('; ') || 'finding take (v2): terminal before the note';
+            // Same rule as the old end-of-take terminal: only a take that is failing gets one (a passing
+            // take on a Next.js repo showed the dev server's routine warning, pilot 2026-12-07).
+            const breakingNow = distinctErrors(breakingErrors(console_?.entries ?? []));
+            if (!actionFailures.length && !breakingNow.length) {
+              console.log('   🖥️  v2: the take has not failed, no terminal before the note');
+              return;
+            }
+            const err = actionFailures.join('; ') || `The app threw during the take: ${breakingNow[0]}`;
             await this.showFailureEvidence(p, config.id, err, console_?.entries ?? [], logSources, logsDir, config.demoUrl, {
               beforeOpen: async () => {
                 await voiceGate(SERVER_ERROR_MARK);
@@ -2133,7 +2140,7 @@ export class RecordingEngine {
         const msg = `Demo step failed: ${diagnoseError(e, config.demoUrl)}`;
         fail(msg);
         console.error(`\n❌ [Demo Failure on ${config.id}]:\n${msg}\n`);
-        await sleep(1000);
+        await sleep(isFlowV2() ? 300 : 1000); // v2: no dead second after the Notepad close
       }
 
       recordSuccess = !recordError;
