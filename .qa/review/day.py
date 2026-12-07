@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Supervisor entry point: packets for every downloaded run of a day, auto-pass lines, Haiku batches of 5
-(owner, 2026-11-24; auto-pass 2026-12-04, REVIEW §11).
+(owner, 2026-11-24; auto-pass 2026-12-04, removed 2026-12-07: every clip is reviewed, REVIEW §11).
 
     python 2-shared/qa-kit/review/day.py 3-output/<date> [--repos heap-ntg1,heap-oap1] [--at-run-commit] [--post-upload]
                                                          [--out <review root>]
@@ -8,10 +8,9 @@
 Finds <day>/runs/<repo>/r<id>/, maps each <repo> to its 1-frameworks/<fw>/<ui> folder by git remote, runs
 packet.py per run into <review>/packets/<repo>/r<id>/ (<review> = --out, default <day>/review). Then, over the
 newest take of every clip:
-  - clips packet.py marks `auto_pass` (✅, every checkpoint and Expected UI item ok, recorder pass, no flag, no
-    demo error, no glitch, page and doc unchanged) get a `pass` line with "auto":true in
-    <review>/verdicts/auto-pass.jsonl (rewritten each run) and no LLM review;
-  - every other clip goes to <review>/packets/batches.json, 5 per batch, defect-flagged clips spread over the batches.
+  - every clip goes to <review>/packets/batches.json, 5 per batch, defect-flagged clips spread over the batches.
+    Clips packet.py marks `auto_pass` (clean ✅) are reviewed too (owner, 2026-12-07); the label only tells the
+    reviewer every automatic check passed. <review>/verdicts/auto-pass.jsonl is rewritten empty.
 Second-agent verify of the first verdicts: verify.py.
 
 --at-run-commit  read assignment/FINDINGS/config/narration as of each run's commit (gh run view headSha +
@@ -101,9 +100,13 @@ def main():
                 if k not in newest or int(rid) > int(newest[k]["run"]):
                     newest[k] = {**c, "repo": repo, "run": rid, "dir": out}
     allc = sorted(newest.values(), key=lambda c: (-len(c.get("risk") or []), c["repo"], c["clip"]))
-    auto = [c for c in allc if c.get("auto_pass") is True]
-    items = [c for c in allc if c.get("auto_pass") is not True]
-    assert len(auto) + len(items) == len(allc)
+    # Every clip is reviewed, clean ✅ ones too (owner, 2026-12-07): `auto_pass` only labels a clip "clean"
+    # for the reviewer; it never skips the review. auto-pass.jsonl is still rewritten (empty) so stale lines go.
+    auto = []
+    items = list(allc)
+    for c in items:
+        if c.get("auto_pass") is True:
+            c["review_why"] = ["clean ✅ (every automatic check ok): confirm the promised effect in the frames"]
     os.makedirs(vd_root, exist_ok=True)
     with open(os.path.join(vd_root, "auto-pass.jsonl"), "w", encoding="utf-8") as f:  # rewritten, never appended
         for c in sorted(auto, key=lambda c: (c["repo"], c["clip"])):

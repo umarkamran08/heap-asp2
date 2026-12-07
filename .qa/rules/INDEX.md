@@ -58,7 +58,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | REVIEW | REVIEW §8. Calibration (2026-11-07) | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §9. Acting on the verdicts | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §10. Packet review (logs first, then key frames) | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §11. Auto-pass and second-agent verify | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §11. Every clip reviewed, second-agent verify | [packs/review.md](packs/review.md) |
 | DRIFT | (intro) | [packs/drift.md](packs/drift.md) |
 | DRIFT | DRIFT §1. What CI does (plan job, before anything records) | [packs/drift.md](packs/drift.md) |
 | DRIFT | DRIFT §2. Daily: read the drift before the clips | [packs/drift.md](packs/drift.md) |

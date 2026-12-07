@@ -1,6 +1,6 @@
 # Packet review brief: logs first, then key frames (owner, 2026-12-04)
 
-You review **up to 5 clips** (one batch of `review/packets/batches.json`). Clips that passed every automatic check were already passed without review (REVIEW §11); yours each have a reason in `review_why`. Per clip you get `<clip>.card.md`, `<clip>.sheet.jpg` + `<clip>.sheet-2.jpg` (≤ 12 tiles at the take's key moments, each labelled `m:ss what happened`) and, in the batch entry, the dig-in paths: `events`, `timeline`, `frames` (recorder keyframes `NNN-<label>.jpg`), `video`, `error_log`, `config` (the repo's `autorecorder/config` file that defines the page), `demo_url`. Edit nothing. Your verdict is a first verdict: every non-`pass` goes to a second agent (VERIFY-BRIEF.md).
+You review **up to 5 clips** (one batch of `review/packets/batches.json`). Every clip is reviewed (REVIEW §11); each has a reason in `review_why`. A "clean ✅" clip passed every automatic check: still confirm the promised effect in a frame before `pass`. Per clip you get `<clip>.card.md`, `<clip>.sheet.jpg` + `<clip>.sheet-2.jpg` (≤ 12 tiles at the take's key moments, each labelled `m:ss what happened`) and, in the batch entry, the dig-in paths: `events`, `timeline`, `frames` (recorder keyframes `NNN-<label>.jpg`), `video`, `error_log`, `config` (the repo's `autorecorder/config` file that defines the page), `demo_url`. Edit nothing. Your verdict is a first verdict: every non-`pass` goes to a second agent (VERIFY-BRIEF.md).
 
 Per clip, in this order:
 

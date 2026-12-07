@@ -1,6 +1,6 @@
 # Review pack: judging recorded clips
 
-Who reviews: clean ✅ clips are auto-passed by `day.py`, no LLM (REVIEW §11). **New repo** first run: the other ✅ clips → Haiku, 5 per agent; ❌/⚠️ clips → Opus low, 7–10 per agent. **Retest day:** Haiku for every clip not auto-passed, 5 per agent, with REVIEW §10 on top of this brief. Every non-`pass` verdict then goes to a second, independent verifier agent (REVIEW §11).
+Who reviews: every clip, clean ✅ ones included (no auto-pass, REVIEW §11). **New repo** first run: ✅ clips → Haiku, 5 per agent; ❌/⚠️ clips → Opus low, 7–10 per agent. **Retest day:** Haiku for every clip, 5 per agent, with REVIEW §10 on top of this brief. Every non-`pass` verdict then goes to a second, independent verifier agent (REVIEW §11).
 
 You are one of several independent reviewers. You get **5 recorded clips** from one CI run and
 judge each one on its own. You never see the other agents' work and you never edit anything: you
@@ -14,7 +14,7 @@ Background heuristics: `qa-kit/checks/haiku-review-notes.md`.
 ## REVIEW §1. Where this sits
 CI (no LLM): hold pages whose doc changed and resolve today's package versions (DRIFT) → record the other pages → re-attach saved narration to expected-failure clips at the new
 marks (fit check flags lines that no longer fit) → `qa-kit/checks` → upload the run artifact.
-Locally: Claude Code downloads the run (`qa-kit/tools/fetch_run.py`), builds packets (`day.py`: clean ✅ clips auto-pass) and splits the rest 5 per Haiku agent (this brief)
+Locally: Claude Code downloads the run (`qa-kit/tools/fetch_run.py`), builds packets (`day.py`: every clip goes to a batch) and splits the rest 5 per Haiku agent (this brief)
 → every non-`pass` verdict to a verifier agent (`verify.py`) → Claude Code applies the confirmed verdicts (REVIEW §9; owner reviews afterwards) → clips go to `3-output/<date>/deliver/` → Loom links → HTML report.
 
 ## REVIEW §2. Inputs per clip
@@ -135,7 +135,7 @@ The reviewers stay read-only; the agent that dispatched them must act on **every
 
 | Verdict | Action |
 |---|---|
-| `pass` (incl. auto-pass) | Upload. |
+| `pass` | Upload. |
 | any non-`pass` the verifier rejects (REVIEW §11) | No change: treat the clip as `pass` on the verifier's reading and list the rejection in the summary. |
 | `rerecord` (verifier confirmed) | Fix the cause (recorder action, harness, server), refilm (CI `-f pages=<ids>`, or one local take for a page that keeps failing in CI), review the new take. |
 | `new_failure` (verifier confirmed) | One-page CI retake: `gh workflow run daily.yml -f pages=<id>`. The ✅ page goes ❌/⚠️ only when the retake fails the same way again (its packet reviewed and verified like any clip). Retake works → stays ✅, the first take was a bad take: say so. |
@@ -156,7 +156,7 @@ Supersedes the inputs of REVIEW §2 and the output of REVIEW §7 when packets ar
 5. REVIEW §4 still applies (never flag the failure terminal, overlays, CopilotKit error cards, callouts, drag-selection); threads 401/403 → `rerecord` (QA-RULES §9a); verdicts as REVIEW §6.
 6. **Output:** one compact JSON line per clip: `{"clip","saw","verdict","observed_status","evidence" (log line, tile label, frame time or events lines),"confidence","flags","dug_in"}`.
 
-## REVIEW §11. Auto-pass and second-agent verify
-1. **Auto-pass (no LLM review):** `day.py` passes a clip without review only when **all** hold: status ✅; every checkpoint ok and the recorder verdict pass; the page has an Expected UI check (`ui:` checkpoint) and every item was seen (reply-only pages are always reviewed); no card flag at all; no demo error; no glitch (frozen / black / cut short per `qa-kit/checks`, sheet built); the page is not new (`added` before the run day) and its doc is `same` in the run's drift. Anything unknown → reviewed. Each auto-passed clip gets a `pass` line with `"auto":true` in `review/verdicts/auto-pass.jsonl` and is left out of `batches.json`.
+## REVIEW §11. Every clip reviewed, second-agent verify
+1. **No auto-pass:** every clip is reviewed, clean ✅ clips too (owner, 2026-12-07). `packet.py` still computes `auto_pass` (✅, every checkpoint and Expected UI item ok, recorder pass, no flag, no demo error, no glitch, page and doc unchanged); `day.py` only uses it to tell the reviewer the clip is clean ("confirm the promised effect in the frames"). `review/verdicts/auto-pass.jsonl` is rewritten empty.
 2. **Verify:** every non-`pass` first verdict (`new_failure`, `finding_changed`, `finding_resolved`, `status_mismatch`, `rerecord`) goes to a second, independent verifier agent: `python 2-shared/qa-kit/review/verify.py 3-output/<date>` writes `review/packets/verify-batches.json` (3 clips per agent, each with the card, sheets, first verdict, run dir, events, keyframes, video and config path). The verifier follows [qa-kit/review/VERIFY-BRIEF.md](../../qa-kit/review/VERIFY-BRIEF.md): full events, config, as many extra frames as it needs; it writes `{"clip","first_verdict","confirmed","reason","evidence"}` per clip to `review/verify/<batch>.jsonl`. When a clip has several verdict lines, the newest verdict file wins.
 3. **Status change:** a ✅ page goes ❌/⚠️ only after the verifier confirms **and** a one-page CI retake (`gh workflow run daily.yml -f pages=<id>`) fails again (REVIEW §9). A rejected verdict changes nothing.

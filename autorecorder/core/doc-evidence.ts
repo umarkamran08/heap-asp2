@@ -411,7 +411,11 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
     lastPageY = anchor;
     // Antigravity: wheel from the page margin just left of the snippet (a code box with its own
     // scrollbar eats the wheel), as long as that point scrolls the page and not the sidebar.
-    const pt = (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) ?? { x: 40, y: mid };
+    // v2 (fast): a person wheels from wherever the hand is, if that spot scrolls the page (on CI a long
+    // glide to the article margin first cost seconds of still page after the "On this page" jump).
+    const here = getGlobalCursorPos();
+    const pt = (fast && (await pageWheelPoint(page, here))) ||
+      (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) || { x: 40, y: mid };
     const { x, y } = getGlobalCursorPos();
     if (Math.abs(x - pt.x) > 60 || Math.abs(y - pt.y) > 60) await humanGlide(page, pt.x, pt.y);
     if (!fast) {
