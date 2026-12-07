@@ -880,7 +880,8 @@
     "by": null
    },
    "added": "2026-12-02",
-   "probed": false
+   "probed": false,
+   "excluded": "owner 2026-12-08: not filmed or reported (removed from the team doc)"
   },
   {
    "id": "wayflow",
@@ -912,7 +913,8 @@
     "by": null
    },
    "added": "2026-12-02",
-   "probed": false
+   "probed": false,
+   "excluded": "owner 2026-12-08: not filmed or reported (removed from the team doc)"
   },
   {
    "id": "subagents",
