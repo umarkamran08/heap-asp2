@@ -11,6 +11,7 @@
 //     -> every recorder page {id, filename, docUrl, demoMayError, docOnlyAction, evidence, shape, level} (used by gate.py)
 //        shape: the page config's `shape` (AUTORECORDER §2b; default "full"); level: 2 when the page is in KNOWN_ISSUE, else 1
 //        findingFlow: "v2" for pages on the opt-in v2 finding flow (AUTORECORDER §2c), else null
+//        added: v2 pages only, the number of ADDED / addedText blocks across the page's IDE tabs
 //   v2 pages: their narration script must fit the v2 marks (../narrate/v2-marks.json); a page whose
 //   script has a line the v2 take won't mark, or lacks a required line, is held like missing evidence.
 //
@@ -39,7 +40,21 @@ function loadMeta() {
   const tmp = path.resolve(args.dump && args.dump !== true ? args.dump : path.join(args.out || "plan-out", "evidence-meta.json"));
   fs.mkdirSync(path.dirname(tmp), { recursive: true });
   const script = `import fs from 'node:fs';
+import path from 'node:path';
 const cfg = await import(${url("config/pages.config.ts")});
+const tags = await import(${url("core/code-tags.ts")});
+// ADDED / addedText blocks across the page's IDE tabs (the engine selects each under its own added#n line).
+const addedCount = (p) => {
+  let n = 0;
+  const tabs = [{ filePath: p.ideFile, addedText: p.ideAddedText }, ...(p.extraTabs || [])];
+  for (const t of tabs) {
+    if (!t || !t.filePath || t.scrollOnly) continue;
+    const full = path.join(${JSON.stringify(path.dirname(recAbs))}, t.filePath);
+    if (!fs.existsSync(full)) continue;
+    n += tags.selectionsFor(fs.readFileSync(full, 'utf-8').split(/\\r?\\n/), t.addedText).blocks.length;
+  }
+  return n;
+};
 let ev = {};
 const known = new Set();
 for (const f of [${files.map((f) => url("actions/" + f)).join(",")}]) {
@@ -47,7 +62,8 @@ for (const f of [${files.map((f) => url("actions/" + f)).join(",")}]) {
 }
 const out = cfg.PAGES.map((p) => ({ id: p.id, filename: p.filename, docUrl: p.docUrl,
   demoMayError: !!p.demoMayError, docOnlyAction: !!p.docOnlyAction, evidence: ev[p.id] || [],
-  shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null }));
+  shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null,
+  added: p.findingFlow === 'v2' && (p.shape || 'full') !== 'doc' ? addedCount(p) : 0 }));
 fs.writeFileSync(${JSON.stringify(tmp)}, JSON.stringify(out));
 process.exit(0);
 `;
@@ -128,8 +144,11 @@ function v2ScriptIssues(pages) {
         .map((f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch { return null; } }).filter(Boolean)
     : [];
   const base = (at) => at.split("#")[0];
+  const top = spec;
   for (const p of pages) {
     const why = [];
+    // Per-shape overrides (v2-marks.json `shapes`: `doc`, `build`); `full` uses the top-level keys.
+    spec = { ...top, ...((top.shapes || {})[p.shape || "full"] || {}) };
     const s = scripts.find((x) => x.page === p.id) || scripts.find((x) => x.clip === p.filename);
     const segs = Array.isArray(s?.segments) ? s.segments : [];
     if (!segs.length) { out[p.id] = ["no narration script for this v2 page"]; continue; }
@@ -142,6 +161,10 @@ function v2ScriptIssues(pages) {
       if (base(at) === "evidence" && n > p.evidence.length) why.push(`line '${at}': only ${p.evidence.length} evidence spot(s)`);
     }
     for (const r of spec.required[lv] || []) if (!labels.some((at) => base(at) === r)) why.push(`no '${r}' line (required, ${lv})`);
+    // Every ADDED / addedText block in the page's IDE tabs is selected under its own `added#n` line; a block
+    // without one is scrolled past unvoiced (heap-ntg1 gui-from-a2ui, 2026-12-07).
+    const addedLines = labels.filter((at) => base(at) === "added").length;
+    if (p.added && addedLines < p.added) why.push(`${p.added} ADDED block(s) in the IDE tabs but only ${addedLines} 'added' line(s)`);
     for (const f of spec.forbidden[lv] || []) if (labels.some((at) => base(at) === f)) why.push(`'${f}' line on a ${lv} clip (never marked)`);
     const lastAnchor = [...segs].reverse().find((x) => x.at !== "+")?.at;
     if (segs[segs.length - 1].at !== "+" || base(lastAnchor || "") !== spec.closingPlusAfter[lv])

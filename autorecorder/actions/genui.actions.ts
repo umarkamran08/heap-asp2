@@ -1,7 +1,7 @@
 /** Page group "genui": per-page handlers (page id -> handler). Finding notes are added for every page in index.ts. */
 import { type PageActionHandler } from '../core/types';
 import { runStandardAction, sendPrompt } from '../core/actions';
-import { isFlowV2 } from '../core/finding-flow';
+import { isFlowV2, v2WaitingTick } from '../core/finding-flow';
 import { mark } from '../core/timeline';
 import { voiceGate, voiceHoldMs } from '../core/voice';
 
@@ -10,12 +10,14 @@ const runCardReply =
   (selector: string, what: string, timeoutMs = 90_000): PageActionHandler =>
   async (page, config, _root, ctx) => {
     await sendPrompt(page, config.prompt ?? '', { timeoutMs: 20_000 });
-    const ok = await page
-      .locator(selector)
-      .first()
-      .waitFor({ state: 'visible', timeout: timeoutMs })
-      .then(() => true)
-      .catch(() => false);
+    const sentAt = Date.now();
+    const card = page.locator(selector).first();
+    let ok = false;
+    // Polled (not one long waitFor) so the v2 `waiting` / `waiting#2` lines can fire during a long agent wait.
+    while (Date.now() - sentAt < timeoutMs) {
+      if (await card.isVisible().catch(() => false)) { ok = true; break; }
+      if (!(await v2WaitingTick(sentAt))) await page.waitForTimeout(400);
+    }
     if (isFlowV2()) {
       // v2 only (AUTORECORDER §2c): the reply has been judged, so the `result` line attaches here and its hold replaces the fixed wait.
       await voiceGate('result');

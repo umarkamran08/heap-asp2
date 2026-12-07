@@ -50,6 +50,8 @@ KIND_OF = {
     "demo": "demo", "demo2": "demo", "demo3": "demo", "action": "demo", "click": "demo",
     "wait": "demo", "error": "demo", "app": "demo", "reply": "demo", "result": "demo",
     "sent": "demo", "waiting": "demo",
+    "build-error": "demo",  # v2 shape `build`: the compile error on screen (AUTORECORDER §2c)
+    "server-error": "terminal",  # v2: the server's error terminal before Notepad
     "evidence": "evidence", "highlight": "evidence",
     "added": "ide",   # added-code highlight inside the IDE segment (owner, 2026-11-25)
     "notepad": "notepad", "notepad2": "notepad", "notepad3": "notepad", "notepad-open": "notepad",
@@ -362,12 +364,14 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
             required |= {"notepad"}
     else:
         required = {"doc", "demo"}
-        if expect_status in ("❌", "⚠️"):
+        # Level 2 (already reported, the timeline's `page.level`): the short clip ends after the demo, so
+        # no evidence highlight and no Notepad are required (AUTORECORDER §2b / §2c).
+        if expect_status in ("❌", "⚠️") and page_info.get("level", 1) != 2:
             required |= {"evidence", "notepad"}
     missing = sorted(k for k in required if k not in kinds) if tl else []
     if missing:
         issues.append("required segments missing for status %s: %s" % (expect_status or "?", ", ".join(missing)))
-    if tl and "ide" not in kinds and shape == "full":
+    if tl and "ide" not in kinds and shape in ("full", "build"):
         warnings.append("no ide segment")
     if expect_status == "✅" and "notepad" in kinds and not temp_only:
         issues.append("✅ clip has a Notepad segment (working clips have none, except temperature-only)")
@@ -414,7 +418,7 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     if expect_status == "✅" and (in_demo(page_errors) or cp_failed):
         status_signals.append(f"✅ expected but {len(in_demo(page_errors))} page error(s) in the demo and "
                               f"{len(cp_failed)} failed checkpoint(s) were logged")
-    if expect_status in ("❌", "⚠️") and shape == "full" and cps and not cp_failed and not in_demo(page_errors) and "failure" not in kinds:
+    if expect_status in ("❌", "⚠️") and shape in ("full", "build") and cps and not cp_failed and not in_demo(page_errors) and "failure" not in kinds:
         status_signals.append(f"{expect_status} expected but every checkpoint passed and no demo page error "
                               "was logged (known failure may now work: look at the demo)")
     if failed_actions:

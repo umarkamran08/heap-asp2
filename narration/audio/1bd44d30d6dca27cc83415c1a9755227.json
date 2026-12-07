@@ -1,0 +1,9 @@
+{
+ "text": "So the page says the agent gets the component as a tool, but uh, the Agent Spec adapter only reads the messages, so the card never shows up.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 10.356,
+ "file": "1bd44d30d6dca27cc83415c1a9755227.mp3",
+ "clip": "AGENTSPEC-vue-08-ToolBased",
+ "at": "notepad"
+}

@@ -128,10 +128,14 @@ export interface PageDefinition {
    * - `doc-terminal` (shape B): the doc with its `evidence`, then a terminal running
    *   `terminalCommand` (real shell, real output; `terminal` mark), then on level 1 the Notepad note.
    *   No IDE, no app, no page action.
+   * - `build` (compile/build-error, v2 finding flow only, AUTORECORDER §2c): recorded as `full`
+   *   (doc → evidence → IDE → versions → demo → Notepad), but the demo's result is the compile
+   *   error: the page action breaks the build with the doc's code and calls `showBuildError()`
+   *   (core/finding-flow.ts) once the overlay / terminal shows it (voiced `build-error` mark).
    * Evidence: `findingEvidence`, else the page's `finding.evidence` in assignment.json (both levels).
    * Level and note: the page's `finding` in assignment.json (core/findings.ts).
    */
-  shape?: 'doc' | 'doc-terminal' | 'full';
+  shape?: 'doc' | 'doc-terminal' | 'full' | 'build';
 
   /**
    * Opt-in trial (owner, 2026-12-07; AUTORECORDER §2c): `'v2'` films this ❌/⚠️ page with the v2

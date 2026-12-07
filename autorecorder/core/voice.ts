@@ -122,6 +122,13 @@ export function notepadVoiceMs(): number {
   return Math.round((s + 1.2) * 1000); // a beat after the last word before the window closes
 }
 
+/** Timeline seconds at which the last placed script line ends (null: no plan, voice off, or no line placed). */
+export function voiceEndS(): number | null {
+  if (!plan || !enabled || !timelineNow()) return null;
+  const e = ends(plan, plan.segs.length).filter((x): x is number => x != null);
+  return e.length ? Math.max(...e) : null;
+}
+
 /** Call before the clip ends: waits until every script line has ended (+0.3 s), so no take cuts off the last line. */
 export async function voiceTail(): Promise<void> {
   if (!plan || !enabled || !timelineNow()) return;

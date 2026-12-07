@@ -25,12 +25,12 @@ import {
 } from './failure-evidence';
 import { gitBashTitle, pickLogs, pickShell, runFailureTerminal } from './failure-terminal';
 import { SERVER_ERROR_PATTERN, findServerTerminal, streamServerTerminal } from './server-terminal';
-import { encodeClipH264, h264Enabled, trimClipHead } from './trim-head';
+import { encodeClipH264, h264Enabled, trimClipHead, trimClipTail } from './trim-head';
 import { generateIdeHtml, type IdeTabConfig } from './ide/generator';
 import { closeNotepad, openNotepad, typeInNotepad } from './overlays/notepad';
 import { humanizeNote } from './overlays/note-style';
 import { loadFindings, type Findings } from './findings';
-import { loadVoicePlan, voiceGate, voiceHasLine, voiceHoldMs, voiceTail } from './voice';
+import { loadVoicePlan, voiceEndS, voiceGate, voiceHasLine, voiceHoldMs, voiceTail } from './voice';
 import { setFast } from './fast';
 import { runState, startRunWatch } from './run-watch';
 import { firstCursorMoveS, getGlobalCursorPos, humanClick, humanGlide, humanScrollDown, resetIdle, restCursorSomewhere, sleep, smoothWheelBurst } from './overlays/cursor';
@@ -38,7 +38,7 @@ import { between, jitter, pause, seedTake } from './overlays/human';
 import { carryCursorToNextPage, clickTaskbarApp, ensureOverlays, IDE_ROUTE_PATH, installOverlayInitScript, TERMINAL_ROUTE_PATH } from './overlays/taskbar';
 import { timeoutsFor } from './timeouts';
 import { docEvidenceFor, dragSelect, highlightDocEvidence, highlightDocEvidenceV2, travelTo, type DocEvidenceItem } from './doc-evidence';
-import { armBeforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, SERVER_ERROR_MARK } from './finding-flow';
+import { armBeforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, setV2TailCut, SERVER_ERROR_MARK, v2TailCut } from './finding-flow';
 import { type ActionContext, type PageRecordConfig, type RecorderTimeouts } from './types';
 
 /** Optional repo hook: readies the demo off camera while the doc and IDE play (React Native: cold-starts the app on the page). */
@@ -671,6 +671,9 @@ export class RecordingEngine {
         if (existsSync(finalWebm)) unlinkSync(finalWebm);
         await video.saveAs(finalWebm);
         saveTimeline(finalWebm.replace(/[.]webm$/, '.timeline.json'), baseFilename, videoDurationS(finalWebm));
+        // v2 level 2: stop the clip where the closing line's hold ended (AUTORECORDER §2c).
+        const tailCut = v2TailCut();
+        if (tailCut) trimClipTail(finalWebm, tailCut);
         // Cut the still doc page at the head (starts ~1 s before the first cursor move). Runs before
         // anything reads the timeline (CI fit/mix, checks, review packets): every t shifts with it.
         trimClipHead(finalWebm, firstCursorMoveS());
@@ -917,6 +920,13 @@ export class RecordingEngine {
       const code = tabs.filter((t) => !isVersions(t));
       // A page with no other file keeps its one tab (nothing else to open on).
       if (!code.length) return tabs;
+      // v2 (AUTORECORDER §2c): VERSIONS.md is the page's main IDE file: it stays the opened tab and its
+      // `versions` line plays right after `ide` (heap-ntg2 quickstart: moved last, it cost a ~7 s wait
+      // over the other tabs before the switch).
+      if (isFlowV2() && isVersions(tabs[0])) {
+        console.log(`   📋 v2: ${tabs[0].filePath} is the main IDE file, kept as the opened tab.`);
+        return [{ ...tabs[0], scrollOnly: true }, ...code];
+      }
       if (tabs.findIndex(isVersions) < code.length) {
         console.log(`   📋 Moving ${listed[0].filePath} after the page's code tabs (never the opened tab).`);
       }
@@ -1398,7 +1408,8 @@ export class RecordingEngine {
     if (docNote) warnings.push(docNote);
 
     if (shape === 'doc') {
-      await pause(config.docViewDurationMs ?? 1200);
+      // v2: the evidence lines already held the doc; no fixed look after them.
+      await pause(isFlowV2() ? 300 : config.docViewDurationMs ?? 1200);
       if (config.docLink) await this.showDeadLink(page, config.docLink, timeouts, warn);
     } else {
       const note = await this.showCommandTerminal(page, config, logsDir);
@@ -1803,10 +1814,11 @@ export class RecordingEngine {
     restCursorSomewhere();
     // AUTORECORDER §2b: a doc / doc-terminal take has no app, so nothing to prepare or boot.
     const shape = config.shape ?? 'full';
-    const shaped = shape !== 'full';
-    // AUTORECORDER §2c: opt-in v2 finding flow, full-shape pages only; cleared for every other page.
-    setFindingFlow(!shaped && !config.docOnly ? config.findingFlow : undefined);
-    const findings = shaped ? loadFindings() : undefined;
+    // `build` (compile/build-error, v2) records on the full path; only `doc` / `doc-terminal` are short shapes.
+    const shaped = shape === 'doc' || shape === 'doc-terminal';
+    // AUTORECORDER §2c: opt-in v2 finding flow on full / build / doc-shape pages; cleared for every other page.
+    setFindingFlow(!config.docOnly && shape !== 'doc-terminal' ? config.findingFlow : undefined);
+    const findings = shaped || isFlowV2() ? loadFindings() : undefined;
     const demoReady = prepareDemo && !config.docOnly && !shaped
       ? prepareDemo(config, this.rootDir).catch((e) => console.warn(`   ⚠️ demo prepare failed: ${e instanceof Error ? e.message : String(e)}`))
       : undefined;
@@ -1880,7 +1892,13 @@ export class RecordingEngine {
     setTimelinePage(
       config.id,
       config.docUrl,
-      shaped ? { shape, level: findings!.KNOWN_ISSUE.has(config.id) ? 2 : 1 } : isFlowV2() ? { findingFlow: 'v2' } : undefined,
+      shaped || isFlowV2()
+        ? {
+            ...(shape !== 'full' ? { shape } : {}),
+            level: findings!.KNOWN_ISSUE.has(config.id) ? 2 : 1,
+            ...(isFlowV2() ? { findingFlow: 'v2' } : {}),
+          }
+        : undefined,
     );
     loadVoicePlan(this.rootDir, config.id, config.filename ?? config.id); // Notepad stays up for its voice-over
 
@@ -2169,11 +2187,19 @@ export class RecordingEngine {
       // log slices go to videos/logs/<id>.error.log. Never lets an evidence
       // problem hide the original failure.
       await voiceTail().catch(() => {}); // the last line (e.g. a level-2 demo ending) plays out
+      // v2 level 2 (no Notepad): the clip ends ~0.8 s after the closing line, not after the action's tail.
+      if (isFlowV2() && timelineMarks().some((m) => m.label === 'result' || m.label === 'build-error') && !timelineMarks().some((m) => m.label === 'notepad')) {
+        const ve = voiceEndS();
+        setV2TailCut(ve != null ? ve + 0.8 : null);
+      } else setV2TailCut(null);
       if (recordError) {
         mark('failure', recordError.slice(0, 160));
-        // v2: the terminal had its turn before Notepad (shown or not needed); only the error log is written here.
+        // v2: never an end-of-take terminal. The only terminal is the voiced `server-error` one before
+        // Notepad (beforeNotepad); a level-2 take (no Notepad) or a take that failed before the note gets
+        // the error log only (an unvoiced terminal here was 10-27 s of silence, rollout 2026-12-07).
+        if (isFlowV2() && !beforeNotepadRan()) console.log('   🖥️  v2: no end-of-take terminal (error log only)');
         await this.showFailureEvidence(page, config.id, recordError, console_?.entries ?? [], logSources, logsDir, config.demoUrl, {
-          logOnly: isFlowV2() && beforeNotepadRan(),
+          logOnly: isFlowV2(),
         });
       }
       armBeforeNotepad(null);

@@ -351,7 +351,9 @@ def compute_fit(script_p, timeline_p, audio_dir, clip_p=None, max_overlap=MAX_OV
     # Opt-in v2 finding flow (AUTORECORDER §2c): the recorder writes page.findingFlow; only those takes
     # get the voice-sync verdict, so every other clip's fit and CI outcome is unchanged.
     if ((tl.get("page") or {}).get("findingFlow")) == "v2":
-        out["voiceSync"] = v2_voice_sync(segs, starts, durs, marks, total, checkpoints=tl.get("checkpoints") or [])
+        pg = tl.get("page") or {}
+        out["voiceSync"] = v2_voice_sync(segs, starts, durs, marks, total, checkpoints=tl.get("checkpoints") or [],
+                                         shape=pg.get("shape") or "full", level=pg.get("level"))
     return out
 
 
@@ -365,14 +367,21 @@ def load_v2_spec():
 def _base(at):
     return at.partition("#")[0]
 
-def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=()):
+def v2_spec_for(spec, shape):
+    """The v2 spec for a page shape: v2-marks.json `shapes.<shape>` over the top-level (full) keys."""
+    spec = dict(spec or {})
+    over = (spec.pop("shapes", None) or {}).get(shape or "full") or {}
+    spec.update(over)
+    return spec
+
+def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), shape="full", level=None):
     """Voice-sync verdict for a v2 take (owner, 2026-12-07): fails on (1) a dropped line whose mark is not
     optional (v2-marks.json `optional`: `waiting` on a quick reply, `server-error` with clean server logs),
     (2) a required line missing from the script, (3) two placed lines overlapping, (4) more than maxGapS of
     silence between lines (or after the last one) outside the agent wait (`sent` -> `result`), (5) a failed
     `evidence` checkpoint (the evidence line played with nothing selected).
     Also reports voiced / silent seconds and the longest silence."""
-    spec = spec or load_v2_spec() or {}
+    spec = v2_spec_for(spec or load_v2_spec() or {}, shape)
     max_gap, max_ov = float(spec.get("maxGapS", 4.0)), float(spec.get("maxOverlapS", 0.1))
     optional = set(spec.get("optional", []))
     issues = []
@@ -391,7 +400,7 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=()):
         if c.get("label") == "evidence" and not c.get("ok"):
             issues.append(f"evidence line played with nothing selected ({str(c.get('expect') or '')[:80]})")
     labels = {_base(sg["at"]) for sg in segs if sg["at"] != "+"}
-    level = 1 if "notepad" in labels else 2
+    level = level if level in (1, 2) else (1 if "notepad" in labels else 2)
     for r in (spec.get("required") or {}).get(f"level{level}", []):
         if r not in labels:
             issues.append(f"script has no '{r}' line (required on a level-{level} v2 clip)")
@@ -399,13 +408,15 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=()):
     for (s0, e0, i0), (s1, e1, i1) in zip(iv, iv[1:]):
         if e0 - s1 > max_ov:
             issues.append(f"overlap {e0 - s1:.1f}s: '{name(i0)}' runs into '{name(i1)}' at {s1:.1f}s")
-    # Agent-wait windows: each `sent` mark up to the first `result` mark after it (+ the line's lead).
-    sents = [m["t"] for m in marks if m["label"] == "sent"]
-    results = [m["t"] for m in marks if m["label"] == "result"]
+    # Agent-wait windows (v2-marks.json `waitWindows`, per shape): each `sent` mark up to the first
+    # `result` (shape `build`: `build-error`) mark after it (+ the line's lead).
     windows = []
-    for ts in sents:
-        tr = next((r for r in results if r >= ts), total if total is not None else ts)
-        windows.append((ts, tr + LEAD))
+    for a_lbl, b_lbl in spec.get("waitWindows", [["sent", "result"]]):
+        sents = [m["t"] for m in marks if m["label"] == a_lbl]
+        results = [m["t"] for m in marks if m["label"] == b_lbl]
+        for ts in sents:
+            tr = next((r for r in results if r >= ts), total if total is not None else ts)
+            windows.append((ts, tr + LEAD))
     def outside(a, b):
         cut = sum(max(0.0, min(b, w1) - max(a, w0)) for w0, w1 in windows)
         return max(0.0, (b - a) - cut)
@@ -415,10 +426,15 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=()):
         if e0 > max(s0, reach):
             voiced += e0 - max(s0, reach)
         reach = max(reach, e0)
+    # The fixed tail of a take (Notepad closing, the failure log, the end) is not silence to fill: the last
+    # gap stops at the first `notepad-closed` / `failure` / `end` mark after the last line starts.
+    last_start = iv[-1][0] - LEAD if iv else 0.0
+    tail = [m["t"] for m in marks if m["label"] in ("notepad-closed", "failure", "end") and m["t"] >= last_start]
+    tail_at = min(tail) if tail else total
     gaps, end = [], 0.0
     for k, (s0, e0, i0) in enumerate(iv):
         end = max(end, e0)
-        nxt = iv[k + 1][0] if k + 1 < len(iv) else total
+        nxt = iv[k + 1][0] if k + 1 < len(iv) else (min(tail_at, total) if tail_at is not None and total is not None else tail_at)
         if nxt is None or nxt <= end:
             continue
         g = {"after": name(i0), "from": round(end, 2), "to": round(nxt, 2), "s": round(nxt - end, 2),
@@ -432,7 +448,7 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=()):
     return {"flow": "v2", "ok": not issues, "issues": issues, "level": level,
             "voicedS": round(voiced, 1), "silentS": round((total or 0.0) - voiced, 1) if total else None,
             "longestSilenceS": round(max(silent), 1) if silent else 0.0, "gaps": gaps,
-            "maxGapS": max_gap, "maxOverlapS": max_ov}
+            "maxGapS": max_gap, "maxOverlapS": max_ov, "shape": shape or "full"}
 
 def print_fit(fit):
     print(f"\n{fit['clip']}  (clip {fit['clipDuration'] or '?'}s, ok={fit['ok']})")

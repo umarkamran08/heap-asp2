@@ -107,21 +107,23 @@ unchanged (it drives the demo route).
 
 ## v2 finding flow (opt-in trial, AUTORECORDER §2c)
 
-`PageDefinition.findingFlow: 'v2'` (full shape only; unset = today's flow). `core/finding-flow.ts` holds the
+`PageDefinition.findingFlow: 'v2'` (shapes `full`, `build` and `doc`; unset = today's flow). `core/finding-flow.ts` holds the
 per-take flag (`setFindingFlow` at the start of every `recordPage`, `isFlowV2()` for shared helpers and repo
 actions; off in probe mode), the `server-error` mark name, the v2 timings and the pre-Notepad hook.
 
 | Step | v2 behaviour | Where |
 |---|---|---|
-| Doc | no skim; per spot: `voiceGate('evidence')` → `mark('evidence')` → `travelTo` (fast wheel over the article margin, notch ~54 px growing when wheel events are slow, stops after two bursts that move nothing; "On this page" link beyond 2000 px; overshoot-and-settle now and then; a closed `<details>` holding the text is clicked open) → `dragSelect` → hold `voiceHoldMs('evidence')`. No evidence: travel to the first code block and select it | `doc-evidence.ts` `highlightDocEvidenceV2`, `travelTo`; `engine.ts` `showDocPage` |
-| IDE | VERSIONS.md opens on the `versions` line when the script has one, else ~4 s before the `ide` line (and its `+`) ends; held ~1 s or for its line | `engine.ts` `showIde` |
-| Demo (web) | `waiting` ~7 s after the send while no reply; after `result` only `max(0.8 s, voiceHoldMs('result'))`; no 1.5 s beat after the action | `actions.ts` `waitForReply`; `engine.ts` |
+| Doc | no skim; per spot: `voiceGate('evidence')` → `mark('evidence')` → `travelTo` (fast wheel over the article margin, notch ~54 px growing when wheel events are slow, after two bursts that move nothing glides back over the article and retries once, then stops; "On this page" link beyond 2000 px; overshoot-and-settle now and then; a closed `<details>` holding the text is clicked open) → `dragSelect` → hold `voiceHoldMs('evidence')` → `evidence` keyframe (end of the hold; the mark itself takes none). No evidence: travel to the first code block and select it | `doc-evidence.ts` `highlightDocEvidenceV2`, `travelTo`; `engine.ts` `showDocPage` |
+| IDE | VERSIONS.md opens on the `versions` line when the script has one, else ~4 s before the `ide` line (and its `+`) ends; held ~1 s or for its line. VERSIONS.md as the page's `ideFile` stays the opened tab, `versions` right after `ide` | `engine.ts` `showIde`, `withVersionsTab` |
+| Demo (web) | `waiting` ~7 s after the send while no reply, optional `waiting#2` ~30 s later (`v2WaitingTick`, also for repo send helpers and streams still running after 15 s); after `result` only `max(0.8 s, voiceHoldMs('result'))`; no 1.5 s beat after the action | `actions.ts` `waitForReply`; `engine.ts` |
 | Demo (RN) | in the repo's `actions/android.actions.ts`: `waiting` at 7 s, post-reply settle 3.5 s while the `result` line plays, no fixed minimum hold | per repo (heap-ntg4 has it) |
-| Terminal | `armBeforeNotepad` (engine) + `beforeNotepad(page)` (page action, before `voiceGate('notepad')`): the failure terminal under `server-error`, only when a server printed an error; held for that line. The end-of-take terminal is then skipped (error log only). A v2 page whose action never calls `beforeNotepad` keeps the end-of-take terminal | `finding-flow.ts`, `engine.ts` `showFailureEvidence` (`beforeOpen`, `holdMs`, `logOnly`) |
+| Terminal | `armBeforeNotepad` (engine) + `beforeNotepad(page)` (page action, before `voiceGate('notepad')`): the failure terminal under `server-error`, only when the take is failing; held for that line. v2 never shows the end-of-take terminal (error log only), also on level 2 and when the note was never reached | `finding-flow.ts`, `engine.ts` `showFailureEvidence` (`beforeOpen`, `holdMs`, `logOnly`) |
+| Level-2 end | no Notepad: `setV2TailCut(voiceEndS() + 0.8)` after `voiceTail`; `closeStage` cuts the saved clip there (`trimClipTail`), so the action's tail (RN settle, then-steps, logcat) is not filmed | `engine.ts`, `trim-head.ts` |
+| RN tap | `voiceGate('click')` before the `click` mark (optional `click` line) | repo `android.actions.ts` `tapNode` |
+| Shape `doc` | `recordShapedTake` with the v2 evidence travel, no fixed look after it; Notepad on level 1 | `engine.ts` |
+| Shape `build` | full path; the page action breaks the build and calls `showBuildError(page, detail)` (voiced `build-error`, held for its line) | `finding-flow.ts`; reference heap-asp3 `clf-headless-ui` |
 
-Specified, not built: a compile/build-error shape (doc → evidence → IDE → the real compile error in a
-terminal, no browser → Notepad; the break-the-build hook starts at take start so the rebuild runs while
-doc and IDE are narrated). Checks: `narrate/v2-marks.json` (plan job: `tools/evidence_check.mjs`; take:
+Checks: `narrate/v2-marks.json` (plan job: `tools/evidence_check.mjs`; take:
 `narrate.py fit` → `voiceSync`, failed → `checks/batch.py` issue `voice sync (v2, retake)`).
 
 ## Doc evidence in the doc step (error clips)

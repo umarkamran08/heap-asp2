@@ -1,0 +1,9 @@
+{
+ "text": "I'm asking the agent to mark the prototype item as done, so, umm, it should flip on the canvas.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 7.755,
+ "file": "c8c2b94ac73eb823ac80ba43165d6ab0.mp3",
+ "clip": "AGENTSPEC-vue-11-SharedStateRendering",
+ "at": "action"
+}

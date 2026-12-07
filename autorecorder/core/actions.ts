@@ -9,7 +9,7 @@ import { checkExpectUi, logStep } from './ui-log';
 import { RUN_ERROR_QUIET_MS, RUN_QUIET_MS, endedSince, startRunWatch } from './run-watch';
 import { SURFACE_SELECTOR, checkpoint, logAction, mark, probeText } from './timeline';
 import { voiceGate, voiceHoldMs } from './voice';
-import { isFlowV2, V2_TIMING } from './finding-flow';
+import { isFlowV2, v2WaitingTick } from './finding-flow';
 import {
   type ActionContext,
   type DemoCheck,
@@ -163,7 +163,6 @@ async function waitForReply(
   const runSince = startTime - 5000;
   let startSig = '';
   let startSigAt = Date.now();
-  let waitingMarked = false;
   while (Date.now() - startTime < startTimeoutMs) {
     const status = await page
       .evaluate(({ bCount, sel, surfaceSel, uiBase }) => {
@@ -253,13 +252,7 @@ async function waitForReply(
     }
     // v2 (AUTORECORDER §2c): one `waiting` line while no reply is on screen ~7 s after the send. A long
     // voice gate here means the `sent` line covered the wait already: then no `waiting` mark.
-    if (isFlowV2() && !waitingMarked && Date.now() - startTime >= V2_TIMING.waitingAfterMs) {
-      waitingMarked = true;
-      const g0 = Date.now();
-      await voiceGate('waiting');
-      if (Date.now() - g0 < 1500) mark('waiting');
-      continue;
-    }
+    if (await v2WaitingTick(startTime)) continue; // `waiting` ~7 s after the send, optional `waiting#2` ~30 s later
     // Waiting for the first token: the hand is not frozen either.
     await idleDrift(page);
     await sleep(300);
@@ -283,6 +276,8 @@ async function waitForReply(
       // Idle stream, so a long or short wait never shifts the take's other moves.
       ++polls;
       await idleDrift(page, 4);
+      // v2: a long stream (a tool building its UI, 60-75 s on OGUI pages) gets its waiting lines too.
+      if (Date.now() - streamStart > 15000) await v2WaitingTick(startTime);
       // The compared value is the reply text plus what else the turn renders: the number of
       // assistant messages, generative-UI surfaces and frames, and how much they show. A reply
       // whose text sat still while a tool built its UI ("Building quicksort visualiser...",

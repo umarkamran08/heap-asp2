@@ -1,0 +1,9 @@
+{
+ "text": "Ok so this is the agent read-only context page for Agent Spec with Vue, and umm, I'm reporting a problem on this page.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 10.031,
+ "file": "2bd6d2ac15ee511d0042225edf5619e0.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "doc"
+}

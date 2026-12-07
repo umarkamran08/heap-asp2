@@ -89,9 +89,14 @@ Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and styl
 - `evidence` (one per spot): starts **before** the travel, so it covers the travel (≤ ~3 s), the drag and the hold (~8-10 s). Say what's wrong there.
 - `ide` + `ide +`: together cover the code tabs (~12-14 s on a three-tab page on CI). Then a short `versions` line ("and these are the versions it installed today"): VERSIONS.md opens on it. Without it, the switch and the taskbar click run after the voice (5.4 s of silence in the sample's second take).
 - React Native demo: `demo` (short), then `action` (the engine's own mark when the mirror is up). It covers the app opening (~10 s): what's on the screen. Then `action#2` covers paste + send (~8 s): what I'm asking and what should happen.
-- `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `result` + `+`.
+- `click` (optional): a tap before the prompt (RN suggestion chip), what's tapped.
+- `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `waiting#2` (optional, only on pages whose agent takes 40 s or more: a second short "still going" line ~30 s later), `result` + `+`.
 - `server-error` (only when a server prints an error): what the terminal shows, in general terms.
 - `notepad` + closing `+`.
+- Level 2: the closing `+` follows `result`; the clip stops right after it, so nothing needs to cover a tail.
+- If VERSIONS.md is the page's main IDE file: `ide` (short), then `versions` straight after it, then the `added` / `+` lines over the other tabs.
+- Doc-only shape (`shape: 'doc'`): `doc`, one `evidence` per spot (say what's missing or wrong), `dead-link` if the page links to a 404, `notepad` + closing `+` (level 2: the closing `+` follows the last `evidence`).
+- Build-error shape (`shape: 'build'`): as the full flow up to `demo`; then optional `sent` ("putting the page's line back, it rebuilds"), `build-error` (what the compile error says, in general terms), optional `server-error`, `notepad` + closing `+` (level 2: after `build-error`).
 
 Allowed labels, required lines per level, the optional ones and the closing `+` rule: `narrate/v2-marks.json`, checked before the run (plan job) and after it (`narrate.py fit` → `voiceSync`).
 

@@ -114,6 +114,34 @@ export function trimClipHead(webm: string, firstMoveS: number | null): number {
   }
 }
 
+/**
+ * v2 finding flow: cuts the saved clip at `endS` (the closing line's hold ended; what the page action
+ * did after it is not filmed). Marks, checkpoints and keyframes past the new end clamp to it. Never
+ * fails the take: on any error the clip stays as recorded.
+ */
+export function trimClipTail(webm: string, endS: number): number {
+  const real = probeDurationS(webm);
+  if (!real || endS >= real - 0.5) return 0;
+  const tmp = webm.replace(/\.webm$/, '.tail.webm');
+  try {
+    execFileSync(
+      'ffmpeg',
+      ['-y', '-v', 'error', '-i', webm, '-t', endS.toFixed(2), '-an', '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-crf', '8', '-b:v', '8M', tmp],
+      { stdio: 'ignore', timeout: 600_000 },
+    );
+    if (!existsSync(tmp)) throw new Error('ffmpeg wrote nothing');
+    rmSync(webm, { force: true });
+    renameSync(tmp, webm);
+    shiftSidecars(webm, webm, 0);
+    console.log(`   ✂️  v2: cut ${(real - endS).toFixed(1)}s of tail after the closing line (${endS.toFixed(1)}s).`);
+    return real - endS;
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    console.warn(`   Trim note: tail not cut, clip kept as recorded (${e instanceof Error ? e.message : e})`);
+    return 0;
+  }
+}
+
 /** Opt-in H.264 output: a harness sets `process.env.AUTORECORD_CODEC ??= 'h264'` in its project config. */
 export function h264Enabled(): boolean {
   return process.env.AUTORECORD_CODEC === 'h264';

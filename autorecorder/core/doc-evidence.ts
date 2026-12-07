@@ -2,7 +2,7 @@ import { type Locator, type Page } from 'playwright';
 import { isFast } from './fast';
 import { getGlobalCursorPos, humanGlide, idleNudge, sleep, smoothWheelBurst } from './overlays/cursor';
 import { rand } from './overlays/human';
-import { checkpoint, mark, probeText } from './timeline';
+import { checkpoint, keyframe, mark, probeText } from './timeline';
 import { voiceGate, voiceHoldMs } from './voice';
 
 /**
@@ -107,7 +107,8 @@ export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[
     try {
       await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
       await voiceGate('evidence');
-      mark('evidence', item.text);
+      // v2: the evidence keyframe is taken at the end of the highlight hold, not before the travel.
+      mark('evidence', item.text, { frame: false });
       const t0 = Date.now();
       const strict = !!(item.clickTab && item.tabStrict);
       if (item.clickTab) await clickDocTab(page, item.clickTab, strict, true);
@@ -119,6 +120,7 @@ export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[
       if (!target) {
         console.warn(`   ⚠️ Evidence not found on the doc page ${page.url()}: "${item.text}"`);
         await sleep(Math.max(800, voiceHoldMs('evidence')));
+        keyframe('evidence');
         continue;
       }
       if (item.caption) console.log(`   👉 ${item.caption}`);
@@ -136,6 +138,7 @@ export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[
         await sleep(Math.min(700 + rand() * 500, Math.max(0, until - Date.now())));
         if (until - Date.now() > 400) await idleNudge(page);
       }
+      keyframe('evidence'); // the selection is still up: the frame shows the highlight
     } catch (e) {
       console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
     }
@@ -392,6 +395,7 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
   const mid = vh * 0.5;
   let lastPageY: number | null = null;
   let stalls = 0;
+  let retried = false;
   for (let i = 0; i < 60; i++) {
     const box = await target.boundingBox().catch(() => null);
     if (!box) break;
@@ -416,6 +420,17 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
     // v2 (fast): two bursts in a row that moved nothing: the wheel point scrolls nothing, stop (never loop).
     stalls = lastPageY !== null && Math.abs(anchor - lastPageY) < 4 ? stalls + 1 : 0;
     if (fast && stalls >= 2) {
+      // v2: the hand sat over something that scrolls nothing (the left docs sidebar, heap-asp4 2026-12-07):
+      // move back over the article body and try once more before giving up.
+      if (!retried) {
+        retried = true;
+        stalls = 0;
+        lastPageY = null;
+        const ap = await articlePoint(page);
+        console.warn('   ⚠️ v2: the wheel is not moving the page, back to the article and once more');
+        await humanGlide(page, ap.x, ap.y);
+        continue;
+      }
       console.warn('   ⚠️ v2: the wheel is not moving the page, travel stopped');
       break;
     }
@@ -424,7 +439,9 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
     // scrollbar eats the wheel), as long as that point scrolls the page and not the sidebar.
     // (Tried 2026-12-07, take 3: wheeling from wherever the hand is. Over the "On this page" column the
     // wheel moved nothing and the loop sat 40 s on a still page. The article margin is the wheel point.)
-    const pt = (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) ?? { x: 40, y: mid };
+    // v2: never fall back to a fixed left point (that is the docs sidebar): the article margin instead.
+    const pt = (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) ??
+      (fast ? await articlePoint(page) : { x: 40, y: mid });
     const { x, y } = getGlobalCursorPos();
     if (Math.abs(x - pt.x) > 60 || Math.abs(y - pt.y) > 60) await humanGlide(page, pt.x, pt.y);
     if (!fast) {
@@ -449,6 +466,22 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
   // measures it for the drag (a drag on moving text selected the wrong words in a local test).
   await settled(target);
   await sleep(120 + Math.random() * 120);
+}
+
+/** v2: a point over the article's left margin (never the docs sidebar or the "On this page" column). */
+async function articlePoint(page: Page): Promise<{ x: number; y: number }> {
+  const vh = page.viewportSize()?.height ?? 900;
+  const vw = page.viewportSize()?.width ?? 1600;
+  const r = await page
+    .evaluate(() => {
+      const a = document.querySelector('article') ?? document.querySelector('main');
+      if (!a) return null;
+      const b = a.getBoundingClientRect();
+      return { left: b.left, right: b.right };
+    })
+    .catch(() => null);
+  const x = r ? Math.min(r.left + 18, (r.left + r.right) / 2) : vw / 2;
+  return { x: Math.round(x), y: Math.round(vh * 0.5) };
 }
 
 /** Wait (<= ~1.2 s) until the target stops moving on screen. */

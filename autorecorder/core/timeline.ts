@@ -219,13 +219,14 @@ export function keyframe(label: string, delayMs = 0): void {
 }
 
 /** Record that a step starts now. Safe to call when no timeline is running. */
-export function mark(label: string, detail?: string): void {
+export function mark(label: string, detail?: string, opts: { frame?: boolean } = {}): void {
   if (!t0) return;
   const m: Mark = { t: now(), label, ...(detail ? { detail } : {}) };
   marks.push(m);
   push('mark', { label, ...(detail ? { detail } : {}) });
   if (SEGMENT_LABELS.has(label)) segment = label;
-  if (label !== 'end') frame(label, FRAME_DELAY_MS[label] ?? 0);
+  // `frame: false`: the caller takes this mark's keyframe itself later (v2 `evidence`: at the end of the highlight hold).
+  if (label !== 'end' && opts.frame !== false) frame(label, FRAME_DELAY_MS[label] ?? 0);
 }
 
 /** Marks that start a segment (an `added` / `evidence` mark stays inside its segment). */

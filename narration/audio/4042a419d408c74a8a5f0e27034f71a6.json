@@ -1,0 +1,9 @@
+{
+ "text": "This is my project, and the context code you see here is, uh, the exact code from the doc.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 7.105,
+ "file": "4042a419d408c74a8a5f0e27034f71a6.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "ide"
+}
