@@ -1,0 +1,9 @@
+{
+ "text": "I'm asking it to draw a simple flowchart with Excalidraw, so, umm, the Excalidraw app should open right in the chat.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 8.499,
+ "file": "0b0d6a76684b9df117524865bb9cf689.mp3",
+ "clip": "AGENTSPEC-vue-10-McpApps",
+ "at": "action"
+}

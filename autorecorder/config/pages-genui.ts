@@ -6,7 +6,7 @@ const AGENT = { filePath: 'backend/page_langgraph/app.py', startLine: 1, endLine
 
 export const PAGES_GENUI: PageDefinition[] = [
   {
-    id: 'frontend-tools', name: 'Frontend Tools (Vue)', videoName: 'FrontendTools', videoFile: '07-FrontendTools',
+    id: 'frontend-tools', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Frontend Tools (Vue)', videoName: 'FrontendTools', videoFile: '07-FrontendTools',
     docPath: 'frontend-tools', route: '/frontend-tools',
     ideFile: `${G}/frontend-tools/components/DashboardAgent.vue`, startLine: 1, endLine: 27,
     extraTabs: [{ filePath: `${G}/frontend-tools/App.vue`, startLine: 1, endLine: 11 }, AGENT],
@@ -16,7 +16,7 @@ export const PAGES_GENUI: PageDefinition[] = [
     expectUi: [{ name: 'filter-sev1', text: 'Current filter: sev1' }],
   },
   {
-    id: 'tool-based', name: 'Components as Tools (Vue)', videoName: 'ToolBased', videoFile: '08-ToolBased',
+    id: 'tool-based', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Components as Tools (Vue)', videoName: 'ToolBased', videoFile: '08-ToolBased',
     docPath: 'generative-ui/tool-based', route: '/tool-based',
     ideFile: `${G}/tool-based/components/AgentExperience.vue`, startLine: 1, endLine: 18,
     extraTabs: [
@@ -39,7 +39,7 @@ export const PAGES_GENUI: PageDefinition[] = [
     waitAfterPromptMs: 3000,
   },
   {
-    id: 'mcp-apps', name: 'MCP Apps (Vue)', videoName: 'McpApps', videoFile: '10-McpApps',
+    id: 'mcp-apps', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'MCP Apps (Vue)', videoName: 'McpApps', videoFile: '10-McpApps',
     docPath: 'generative-ui/mcp-apps', route: '/mcp-apps',
     ideFile: 'my-copilot-app/server.pages.ts', startLine: 40, endLine: 58,
     extraTabs: [{ filePath: `${G}/mcp-apps/App.vue`, startLine: 1, endLine: 10 }, AGENT],

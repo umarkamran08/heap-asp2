@@ -11,11 +11,15 @@
   },
   {
    "at": "evidence#2",
-   "text": "And that the same handler runs for your agent and for browser agents."
+   "text": "And that the same handler runs for your agent and for browser agents, umm, so both sides should work."
   },
   {
    "at": "ide",
-   "text": "Here's the app, I just put the page's order search code in."
+   "text": "Here's the app, uh, I just put the page's order search code in, exactly as it's shown."
+  },
+  {
+   "at": "versions",
+   "text": "And these are the versions it installed today."
   },
   {
    "at": "demo",
@@ -23,11 +27,15 @@
   },
   {
    "at": "action",
-   "text": "I'm asking the agent to use search orders to find my open orders."
+   "text": "I'm asking the agent to use search orders to find my open orders, so, umm, it should call that tool."
   },
   {
    "at": "sent",
    "text": "Hmm, it's working on it."
+  },
+  {
+   "at": "waiting",
+   "text": "Still thinking."
   },
   {
    "at": "result",
@@ -41,5 +49,6 @@
    "at": "+",
    "text": "Anyway, that's what I found here, please take a look."
   }
- ]
+ ],
+ "page": "webmcp"
 }

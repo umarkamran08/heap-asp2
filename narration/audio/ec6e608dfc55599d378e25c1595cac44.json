@@ -1,0 +1,9 @@
+{
+ "text": "I'm asking for the weather in Paris, so, uh, a little weather card should show up in the chat.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 5.944,
+ "file": "ec6e608dfc55599d378e25c1595cac44.mp3",
+ "clip": "AGENTSPEC-vue-08-ToolBased",
+ "at": "action"
+}

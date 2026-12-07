@@ -7,6 +7,7 @@ import { closeNotepad, openNotepad, typeInNotepad } from '../core/overlays/notep
 import { humanizeNote } from '../core/overlays/note-style';
 import { mark } from '../core/timeline';
 import { voiceGate } from '../core/voice';
+import { beforeNotepad } from '../core/finding-flow';
 
 /**
  * Finding data of every page group (quickstart, chat, genui, interact): the `finding` records in
@@ -22,6 +23,7 @@ const TYPING = { charDelayMs: 34, jitter: 0.65, thinkChance: 0.05 };
 export async function writeFindingNote(page: Page, note: string | undefined, fileName: string, pageId?: string): Promise<void> {
   if (!note) return;
   if (pageId && KNOWN_ISSUE.has(pageId)) return; // level 2: the clip ends after the demo (AUTORECORDER §2)
+  await beforeNotepad(page); // v2 finding flow only (AUTORECORDER §2c): a server's error terminal before the note
   await voiceGate('notepad');
   mark('notepad');
   await openNotepad(page, fileName);

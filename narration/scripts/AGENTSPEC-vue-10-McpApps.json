@@ -15,11 +15,31 @@
   },
   {
    "at": "ide",
-   "text": "This is my project, I've implemented the exact code from the doc."
+   "text": "This is my project, and the runtime setup you see here is, umm, the exact code from the doc."
+  },
+  {
+   "at": "versions",
+   "text": "And these are the versions it installed today."
   },
   {
    "at": "demo",
-   "text": "Moving on to the demo. I asked it to draw a flowchart with Excalidraw, the app should show up in the chat, but umm, no iframe ever shows, the agent just answers in text."
+   "text": "Moving on to the demo."
+  },
+  {
+   "at": "action",
+   "text": "I'm asking it to draw a simple flowchart with Excalidraw, so, umm, the Excalidraw app should open right in the chat."
+  },
+  {
+   "at": "sent",
+   "text": "Ok, let's see."
+  },
+  {
+   "at": "waiting",
+   "text": "Hmm, giving it some time."
+  },
+  {
+   "at": "result",
+   "text": "And no iframe ever shows, the agent just answers in text."
   },
   {
    "at": "notepad",
@@ -29,5 +49,6 @@
    "at": "+",
    "text": "So yeah, this is the issue, kindly fix it."
   }
- ]
+ ],
+ "page": "mcp-apps"
 }

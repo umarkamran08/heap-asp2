@@ -7,15 +7,19 @@
   },
   {
    "at": "evidence",
-   "text": "Here it says CopilotKit hands the component to the agent as a tool."
+   "text": "Here it says CopilotKit hands the component's schema to the agent, umm, as a tool it can call."
   },
   {
    "at": "evidence#2",
-   "text": "So asking for the weather in Paris should put a weather card in the chat."
+   "text": "So asking for the weather in Paris should put a weather card in the chat, with the city and the temperature."
   },
   {
    "at": "ide",
-   "text": "This is my project, umm, the weather card and the hook are straight from the doc."
+   "text": "This is my project, umm, the weather card and the hook you see here are straight from the doc."
+  },
+  {
+   "at": "versions",
+   "text": "And these are the versions it installed today."
   },
   {
    "at": "demo",
@@ -23,11 +27,15 @@
   },
   {
    "at": "action",
-   "text": "I'm asking for the weather in Paris."
+   "text": "I'm asking for the weather in Paris, so, uh, a little weather card should show up in the chat."
   },
   {
    "at": "sent",
    "text": "Ok, taking a sec."
+  },
+  {
+   "at": "waiting",
+   "text": "Hmm, still waiting."
   },
   {
    "at": "result",
@@ -35,11 +43,12 @@
   },
   {
    "at": "notepad",
-   "text": "So the page says the agent gets the component as a tool, but uh, the Agent Spec adapter drops the app's tools, so the card never shows up."
+   "text": "So the page says the agent gets the component as a tool, but uh, the Agent Spec adapter only reads the messages, so the card never shows up."
   },
   {
    "at": "+",
    "text": "That's it for this page, worth a look when you get a chance."
   }
- ]
+ ],
+ "page": "tool-based"
 }

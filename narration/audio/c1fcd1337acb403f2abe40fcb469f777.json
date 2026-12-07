@@ -1,0 +1,9 @@
+{
+ "text": "The page says the agent picks up the tool by itself, umm, it gets the name and the schema through the runtime connection.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 7.43,
+ "file": "c1fcd1337acb403f2abe40fcb469f777.mp3",
+ "clip": "AGENTSPEC-vue-07-FrontendTools",
+ "at": "evidence"
+}

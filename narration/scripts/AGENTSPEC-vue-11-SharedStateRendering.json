@@ -3,19 +3,40 @@
  "segments": [
   {
    "at": "doc",
-   "text": "Ok so this is the render agent state in your app page for Agent Spec with Vue, and I'm reporting a problem on this page."
+   "text": "Ok so this is the render agent state in your app page for Agent Spec with Vue, and umm, I'm reporting a problem on this page."
   },
   {
    "at": "ide",
-   "text": "This is my project, I've implemented the exact code from the doc."
+   "text": "This is my project, and the canvas and the app you see here are, uh, the exact code from the doc."
+  },
+  {
+   "at": "versions",
+   "text": "And these are the versions it installed today."
   },
   {
    "at": "demo",
-   "text": "Moving on to the demo. The canvas shows up, but umm, when I ask the agent to mark the prototype item as done, nothing changes on the canvas."
+   "text": "Moving on to the demo, the canvas shows up fine."
+  },
+  {
+   "at": "action",
+   "text": "I'm asking the agent to mark the prototype item as done, so, umm, it should flip on the canvas."
+  },
+  {
+   "at": "sent",
+   "text": "Ok, it's working on it."
+  },
+  {
+   "at": "waiting",
+   "text": "Still going."
+  },
+  {
+   "at": "result",
+   "text": "And nothing changes on the canvas, the prototype item never gets marked done."
   },
   {
    "at": "+",
    "text": "So kindly look into it."
   }
- ]
+ ],
+ "page": "shared-state-rendering"
 }

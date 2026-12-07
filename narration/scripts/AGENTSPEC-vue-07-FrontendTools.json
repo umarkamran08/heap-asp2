@@ -7,15 +7,19 @@
   },
   {
    "at": "evidence",
-   "text": "The page says the agent picks up the tool by itself, through the runtime connection."
+   "text": "The page says the agent picks up the tool by itself, umm, it gets the name and the schema through the runtime connection."
   },
   {
    "at": "evidence#2",
-   "text": "And asking for only sev one incidents should switch the filter over to sev one."
+   "text": "And asking for only sev one incidents should switch the current filter over to sev one."
   },
   {
    "at": "ide",
-   "text": "Here's my app, uh, the component and the provider are copied straight from the page."
+   "text": "Ok so here's my app, uh, the component and the provider you see here are copied straight from the page."
+  },
+  {
+   "at": "versions",
+   "text": "And these are the versions it installed today."
   },
   {
    "at": "demo",
@@ -23,11 +27,15 @@
   },
   {
    "at": "action",
-   "text": "I'm asking it to show only the sev one incidents."
+   "text": "I'm asking it to show only the sev one incidents, so, umm, the filter above the chat should flip to sev one."
   },
   {
    "at": "sent",
    "text": "Hm, it's thinking."
+  },
+  {
+   "at": "waiting",
+   "text": "Still going."
   },
   {
    "at": "result",
@@ -41,5 +49,6 @@
    "at": "+",
    "text": "So yeah, that needs looking at."
   }
- ]
+ ],
+ "page": "frontend-tools"
 }

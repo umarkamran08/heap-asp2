@@ -1,0 +1,9 @@
+{
+ "text": "I'm asking which workspace I'm in, so, umm, it should know it's northstar from the context.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 7.616,
+ "file": "1d9bb4ae06672b0892d34ac427aa0f50.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "action"
+}

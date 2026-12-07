@@ -1,0 +1,9 @@
+{
+ "text": "So basically, the middleware passes the MCP tools along with the run, but the Agent Spec adapter only reads the messages, so uh, the agent never even sees those tools.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 11.378,
+ "file": "4e1ff9176fb92fc514b115933a78271a.mp3",
+ "clip": "AGENTSPEC-vue-10-McpApps",
+ "at": "notepad"
+}

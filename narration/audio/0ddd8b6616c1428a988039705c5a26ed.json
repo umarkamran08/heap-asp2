@@ -1,0 +1,9 @@
+{
+ "text": "Here it says CopilotKit hands the component's schema to the agent, umm, as a tool it can call.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 7.059,
+ "file": "0ddd8b6616c1428a988039705c5a26ed.mp3",
+ "clip": "AGENTSPEC-vue-08-ToolBased",
+ "at": "evidence"
+}

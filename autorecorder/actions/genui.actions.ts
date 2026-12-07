@@ -1,6 +1,9 @@
 /** Page group "genui": per-page handlers (page id -> handler). Finding notes are added for every page in index.ts. */
 import { type PageActionHandler } from '../core/types';
 import { runStandardAction, sendPrompt } from '../core/actions';
+import { isFlowV2 } from '../core/finding-flow';
+import { mark } from '../core/timeline';
+import { voiceGate, voiceHoldMs } from '../core/voice';
 
 /** Wait for a rendered card (selector) instead of an assistant text message. */
 const runCardReply =
@@ -13,6 +16,14 @@ const runCardReply =
       .waitFor({ state: 'visible', timeout: timeoutMs })
       .then(() => true)
       .catch(() => false);
+    if (isFlowV2()) {
+      // v2 only (AUTORECORDER §2c): the reply has been judged, so the `result` line attaches here and its hold replaces the fixed wait.
+      await voiceGate('result');
+      mark('result');
+      if (!ok) ctx.fail(`No ${what} rendered for the prompt`);
+      await page.waitForTimeout(Math.max(800, voiceHoldMs('result')));
+      return;
+    }
     if (!ok) ctx.fail(`No ${what} rendered for the prompt`);
     await page.waitForTimeout(8000);
   };

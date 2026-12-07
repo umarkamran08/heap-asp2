@@ -1,0 +1,9 @@
+{
+ "text": "So basically, the tool goes out with the run, but the Agent Spec adapter only reads the messages, so, ahh, the CopilotKit agent never gets it.",
+ "model": "s2.1-pro-free",
+ "refSha256": "73f31de31c9b70eab35767550cdc1052f9487bdd5951c69a3619e53d653f8710",
+ "duration": 10.403,
+ "file": "ebb629da389fd7be39148f5f64c78254.mp3",
+ "clip": "AGENTSPEC-vue-15-WebMcp",
+ "at": "notepad"
+}
