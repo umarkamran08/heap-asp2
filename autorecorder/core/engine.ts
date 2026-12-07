@@ -1548,6 +1548,7 @@ export class RecordingEngine {
    * to sign in again. See `core/cli/cast.ts`.
    */
   async recordCliFlow(req: CliRecordRequest): Promise<RecordResult> {
+    setFindingFlow(undefined); // AUTORECORDER §2c: CLI flows never take the v2 path (no leak from the previous page)
     console.log(`\n======================================================`);
     console.log(`🎬 RECORDING CLI: ${req.name} (${req.id})`);
     console.log(`======================================================`);

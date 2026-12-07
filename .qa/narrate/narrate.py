@@ -351,7 +351,7 @@ def compute_fit(script_p, timeline_p, audio_dir, clip_p=None, max_overlap=MAX_OV
     # Opt-in v2 finding flow (AUTORECORDER §2c): the recorder writes page.findingFlow; only those takes
     # get the voice-sync verdict, so every other clip's fit and CI outcome is unchanged.
     if ((tl.get("page") or {}).get("findingFlow")) == "v2":
-        out["voiceSync"] = v2_voice_sync(segs, starts, durs, marks, total)
+        out["voiceSync"] = v2_voice_sync(segs, starts, durs, marks, total, checkpoints=tl.get("checkpoints") or [])
     return out
 
 
@@ -365,11 +365,12 @@ def load_v2_spec():
 def _base(at):
     return at.partition("#")[0]
 
-def v2_voice_sync(segs, starts, durs, marks, total, spec=None):
+def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=()):
     """Voice-sync verdict for a v2 take (owner, 2026-12-07): fails on (1) a dropped line whose mark is not
     optional (v2-marks.json `optional`: `waiting` on a quick reply, `server-error` with clean server logs),
     (2) a required line missing from the script, (3) two placed lines overlapping, (4) more than maxGapS of
-    silence between lines (or after the last one) outside the agent wait (`sent` -> `result`).
+    silence between lines (or after the last one) outside the agent wait (`sent` -> `result`), (5) a failed
+    `evidence` checkpoint (the evidence line played with nothing selected).
     Also reports voiced / silent seconds and the longest silence."""
     spec = spec or load_v2_spec() or {}
     max_gap, max_ov = float(spec.get("maxGapS", 4.0)), float(spec.get("maxOverlapS", 0.1))
@@ -384,6 +385,11 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None):
     for i, t in enumerate(starts):
         if t is None and _base(owner[i] or "") not in optional:
             issues.append(f"dropped line '{name(i)}' (its mark is not in the take)")
+    # In v2 the `evidence` mark fires before the text is found, so a missed highlight would still have its
+    # line: a failed `evidence` checkpoint means the line played over nothing selected.
+    for c in checkpoints:
+        if c.get("label") == "evidence" and not c.get("ok"):
+            issues.append(f"evidence line played with nothing selected ({str(c.get('expect') or '')[:80]})")
     labels = {_base(sg["at"]) for sg in segs if sg["at"] != "+"}
     level = 1 if "notepad" in labels else 2
     for r in (spec.get("required") or {}).get(f"level{level}", []):

@@ -87,7 +87,7 @@ Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and styl
 
 - `doc`: covers the doc settling (~5-8 s).
 - `evidence` (one per spot): starts **before** the travel, so it covers the travel (≤ ~3 s), the drag and the hold (~8-10 s). Say what's wrong there.
-- `ide` + `ide +`: together cover the IDE tabs (~10 s on a three-tab page). The `+` may close with a casual versions remark, since VERSIONS.md opens under its tail.
+- `ide` + `ide +`: together cover the code tabs (~12-14 s on a three-tab page on CI). Then a short `versions` line ("and these are the versions it installed today"): VERSIONS.md opens on it. Without it, the switch and the taskbar click run after the voice (5.4 s of silence in the sample's second take).
 - React Native demo: `demo` (short), then `action` (the engine's own mark when the mirror is up). It covers the app opening (~10 s): what's on the screen. Then `action#2` covers paste + send (~8 s): what I'm asking and what should happen.
 - `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `result` + `+`.
 - `server-error` (only when a server prints an error): what the terminal shows, in general terms.

@@ -170,6 +170,7 @@ async function openDetailsFor(page: Page, text: string): Promise<boolean> {
   await sleep(150 + rand() * 150);
   await page.mouse.click(x, box.y + box.height / 2);
   await sleep(500 + rand() * 200);
+  console.log(`   ⏱️ v2 callout opened`);
   return true;
 }
 
@@ -186,8 +187,11 @@ export async function travelTo(page: Page, target: Locator, text?: string): Prom
     const vh = page.viewportSize()?.height ?? 900;
     const box = await target.boundingBox().catch(() => null);
     const ty = (text ? await textCentreY(target, text) : null) ?? (box ? box.y + Math.min(box.height, 120) / 2 : null);
+    const t0 = Date.now();
     if (ty != null && Math.abs(ty - vh * 0.5) > TOC_JUMP_PX) await jumpViaToc(page, target, ty - vh * 0.5);
+    const t1 = Date.now();
     await wheelIntoView(page, target, text, true);
+    console.log(`   ⏱️ v2 travel: ${Math.round(ty == null ? 0 : ty - vh * 0.5)} px, "On this page" ${((t1 - t0) / 1000).toFixed(1)}s, wheel ${((Date.now() - t1) / 1000).toFixed(1)}s (notch ${Math.round(fastNotch)} px)`);
   } catch (e) {
     console.warn(`   ⚠️ v2 travel failed: ${String(e).slice(0, 120)}`);
   }

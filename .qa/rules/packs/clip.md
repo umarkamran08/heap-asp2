@@ -76,12 +76,12 @@ The doc → IDE → demo order (AUTORECORDER §2) is only for failures that show
 The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceGate` before every mark, `voiceHoldMs` after, and each movement starts after its line's mark, so the line covers the movement.
 
 1. **Doc:** no skim to the bottom, no whole-page glance. The doc settles (≤ 6 s, under the `doc` line). Then, for each evidence spot in order: the `evidence` mark fires, so its line starts, **then** the hand travels there the way a reader goes to a part they already know:
-   - quick, slightly uneven wheel bursts (≈ 54 px notches, up to ~1.2k px, 120-250 ms rests), now and then a small overshoot and settle;
+   - quick, slightly uneven wheel bursts (≈ 54 px notches, larger when wheel events are slow as on CI; up to ~1.2k px; 120-250 ms rests), now and then a small overshoot and settle. The wheel turns over the article margin, never over the "On this page" column (it scrolls nothing there), and stops after two bursts that move nothing;
    - for a spot 2000 px or more away, a click on the nearest "On this page" heading first;
    - a collapsed callout (`<details>`) holding the text is clicked open.
 
    Then the text is drag-selected and held until the line and its `+` lines end. Level 2 with no evidence travels straight to the first code block and selects it.
-2. **IDE:** as AUTORECORDER §2 (`added` blocks held for their lines). VERSIONS.md opens under the last ~2.5 s of the `ide` line (or its `+`) and is held ~1 s.
+2. **IDE:** as AUTORECORDER §2 (`added` blocks held for their lines). VERSIONS.md opens on its own voiced `versions` line when the script has one (recommended: it keeps the switch and the taskbar click under the voice); without one, under the last ~4 s of the `ide` line (or its `+`). It is held ~1 s or for its line.
 3. **Demo:** as today, but the voice covers the waits.
    - A `waiting` mark fires ~7 s after `sent` while no reply is on screen (web and React Native).
    - React Native: once a reply is seen, the screen only has to stay still ~3.5 s, and polling continues while the `result` line plays.
@@ -95,7 +95,8 @@ The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceG
 - `narrate.py fit` adds a `voiceSync` verdict. CI's clip checks (`checks/batch.py`, through `ci_post.py`) fail the take with `voice sync (v2, retake)` when any of these happen:
   - two lines overlap;
   - more than 4 s of silence outside the agent wait (`sent` → `result`);
-  - a line is dropped (except `waiting` / `server-error`).
+  - a line is dropped (except `waiting` / `server-error`);
+  - an `evidence` checkpoint failed (the line played with nothing selected).
 - There is no automatic retake yet. The summary marks the clip for one.
 
 ## AUTORECORDER §3. Working clips (✅ pages)
