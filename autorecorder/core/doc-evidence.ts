@@ -387,6 +387,7 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
   const vh = page.viewportSize()?.height ?? 900;
   const mid = vh * 0.5;
   let lastPageY: number | null = null;
+  let stalls = 0;
   for (let i = 0; i < 60; i++) {
     const box = await target.boundingBox().catch(() => null);
     if (!box) break;
@@ -408,14 +409,18 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
     if (Math.abs(off) < 140) break;
     // Page already at its top or bottom: the line can't get closer to the middle, stop wheeling.
     if (lastPageY !== null && Math.abs(anchor - lastPageY) < 4 && anchor > 70 && anchor < vh - 30) break;
+    // v2 (fast): two bursts in a row that moved nothing: the wheel point scrolls nothing, stop (never loop).
+    stalls = lastPageY !== null && Math.abs(anchor - lastPageY) < 4 ? stalls + 1 : 0;
+    if (fast && stalls >= 2) {
+      console.warn('   ⚠️ v2: the wheel is not moving the page, travel stopped');
+      break;
+    }
     lastPageY = anchor;
     // Antigravity: wheel from the page margin just left of the snippet (a code box with its own
     // scrollbar eats the wheel), as long as that point scrolls the page and not the sidebar.
-    // v2 (fast): a person wheels from wherever the hand is, if that spot scrolls the page (on CI a long
-    // glide to the article margin first cost seconds of still page after the "On this page" jump).
-    const here = getGlobalCursorPos();
-    const pt = (fast && (await pageWheelPoint(page, here))) ||
-      (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) || { x: 40, y: mid };
+    // (Tried 2026-12-07, take 3: wheeling from wherever the hand is. Over the "On this page" column the
+    // wheel moved nothing and the loop sat 40 s on a still page. The article margin is the wheel point.)
+    const pt = (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: Math.min(Math.max(mid, 160), vh - 60) })) ?? { x: 40, y: mid };
     const { x, y } = getGlobalCursorPos();
     if (Math.abs(x - pt.x) > 60 || Math.abs(y - pt.y) > 60) await humanGlide(page, pt.x, pt.y);
     if (!fast) {
