@@ -86,7 +86,8 @@ The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceG
    - A `waiting` mark fires ~7 s after `sent` while no reply is on screen (web and React Native).
    - React Native: once a reply is seen, the screen only has to stay still ~3.5 s, and polling continues while the `result` line plays.
    - After `result` there is only the line's hold, no fixed 4 s + 1.5 s pauses.
-4. **Failure terminal:** when a server printed an error this take, it shows after `result` and before Notepad, under its own voiced `server-error` mark (the page action calls `beforeNotepad(page)` before `voiceGate('notepad')`). With clean server logs (the failure is only in the demo, e.g. an RN red box) there is no terminal. Nothing follows Notepad.
+   - Web prompts are typed at ~75 ms per key (95 ms in the old flow): human pace, not slow.
+4. **Failure terminal:** when the take is failing (a page-action failure or a breaking app error, the same rule as the old end-of-take terminal) and a server printed an error this take, it shows after `result` and before Notepad, under its own voiced `server-error` mark (the page action calls `beforeNotepad(page)` before `voiceGate('notepad')`). With clean server logs (the failure is only in the demo, e.g. an RN red box) there is no terminal. Nothing follows Notepad.
 5. **Notepad:** as AUTORECORDER §2.
 6. **Compile/build-error shape (specified, not built yet):** doc → evidence → IDE → a terminal with the real compile error (no browser) → Notepad. The "break the build" hook starts at take start, so the rebuild runs while the doc and IDE are narrated. Marks: `doc`, `evidence`…, `ide`, `server-error`, `notepad`.
 
