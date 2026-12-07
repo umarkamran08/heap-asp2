@@ -99,7 +99,20 @@ jobs:
         if: ${{ !inputs.use_lockfile }}
         env:
           UV_PYTHON_DOWNLOADS: never
-        run: node .qa/tools/versions.mjs --npm=my-copilot-app --uv=backend --out=plan-out || echo "::warning::versions step crashed; shards install the committed lockfiles"
+        # Owner, 2026-12-07 (DRIFT section 1): a dir that cannot be resolved to CopilotKit/AG-UI latest fails the
+        # plan job, so no shard records. No fallback to the committed lockfile (use_lockfile is the explicit way).
+        run: |
+          if ! node .qa/tools/versions.mjs --npm=my-copilot-app --uv=backend --out=plan-out; then
+            {
+              echo "### Not recorded: could not install latest"
+              echo
+              if [ -f plan-out/resolve-failed.md ]; then cat plan-out/resolve-failed.md; else echo "versions.mjs crashed before it resolved every dir (see the plan job's versions step log)."; fi
+              echo
+              echo "Nothing was recorded. Fix the cause (DRIFT section 4); the owner decides on range bumps. \`use_lockfile\` records on the committed lockfiles instead."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::not recorded: could not install the latest CopilotKit/AG-UI in every dir (run summary)"
+            exit 1
+          fi
       - name: Restore page durations from earlier runs (shard balancing)
         uses: actions/cache/restore@v4
         with:
@@ -158,7 +171,7 @@ jobs:
                   seen.add((r["name"], r.get("committed"), r.get("today")))
                   changed.append(r)
           notes = d.get("notes") or []
-          extra = (" Not re-resolved (committed lockfile used): " + "; ".join(n.split(":")[0] for n in notes) + ".") if notes else ""
+          extra = (" Versions notes: " + "; ".join(notes) + ".") if notes else ""
           if changed:
               lst = ", ".join(f"{r['name']} {r.get('committed') or '-'} → {r.get('today')} ({r.get('dir')})" for r in changed[:6])
               more = f" and {len(changed) - 6} more" if len(changed) > 6 else ""
@@ -166,7 +179,7 @@ jobs:
               print("all")
           else:
               if not ck:
-                  print("::warning::scope auto: versions.json lists no CopilotKit package (a re-resolve failed?); treating it as no change", file=sys.stderr)
+                  print("::warning::scope auto: versions.json lists no CopilotKit package; treating it as no change", file=sys.stderr)
               say(f"**Scope auto: failures-and-partials** (❌ ⚠️, plus ✅ pages last filmed 4+ days ago): no CopilotKit change since the committed lockfile ({len(ck)} CopilotKit rows checked).{extra}")
               print("failures-and-partials")
           PY
@@ -289,9 +302,12 @@ jobs:
         with:
           name: plan
           path: plan-out
-      - name: Use today's lockfiles (absent = the committed ones)
+      - name: Use today's lockfiles (absent = not recorded, unless use_lockfile)
         run: |
-          if [ -d plan-out/resolved ]; then cp -rv plan-out/resolved/. . ; else echo "no resolved lockfiles: installing the committed ones"; fi
+          # Owner, 2026-12-07 (DRIFT section 1): no silent fallback to the committed lockfiles.
+          if [ -d plan-out/resolved ]; then cp -rv plan-out/resolved/. . ;
+          elif [ "${{ inputs.use_lockfile || false }}" = "true" ]; then echo "use_lockfile: installing the committed lockfiles";
+          else echo "::error::no resolved lockfiles from the plan job: not recorded: could not install latest"; exit 1; fi
 
       - uses: actions/setup-node@v4
         with:
@@ -459,9 +475,12 @@ jobs:
         with:
           name: plan
           path: plan-out
-      - name: Use today's lockfiles (absent = the committed ones)
+      - name: Use today's lockfiles (absent = not recorded, unless use_lockfile)
         run: |
-          if [ -d plan-out/resolved ]; then cp -rv plan-out/resolved/. . ; else echo "no resolved lockfiles: installing the committed ones"; fi
+          # Owner, 2026-12-07 (DRIFT section 1): no silent fallback to the committed lockfiles.
+          if [ -d plan-out/resolved ]; then cp -rv plan-out/resolved/. . ;
+          elif [ "${{ inputs.use_lockfile || false }}" = "true" ]; then echo "use_lockfile: installing the committed lockfiles";
+          else echo "::error::no resolved lockfiles from the plan job: not recorded: could not install latest"; exit 1; fi
 
       - uses: actions/setup-node@v4
         with:
