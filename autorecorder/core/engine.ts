@@ -822,7 +822,9 @@ export class RecordingEngine {
         await humanGlide(page, rx, ry);
       }
 
-      if (!(await hydration)) {
+      // v2: the doc line covers the settle; the first evidence line starts when it ends, not after a full 6 s wait.
+      if (isFlowV2()) await Promise.race([hydration, sleep(Math.max(800, voiceHoldMs('doc')))]);
+      else if (!(await hydration)) {
         console.warn(`   ⚠️ Doc page height still changing after 6s; scrolling anyway.`);
       }
 
@@ -1047,7 +1049,7 @@ export class RecordingEngine {
       // dwell rather than on top of it; the take stays the same length.
       await pause(
         versionsTab
-          ? Math.max(isFlowV2() ? 1000 : 1500, opts.dwellMs, voiceHoldMs('versions'))
+          ? Math.max(isFlowV2() ? 1000 : 1500, opts.dwellMs, voiceHoldMs('versions', isFlowV2()))
           : tabs[idx].scrollOnly ? (isFlowV2() ? 1200 : Math.max(1500, opts.dwellMs)) : plain ? Math.max(1100, opts.dwellMs) : Math.max(400, opts.dwellMs - dragMs),
       );
 
@@ -1065,7 +1067,8 @@ export class RecordingEngine {
         await voiceGate('added');
         mark('added', `${basename(tabs[idx].filePath)}: ${b.text.slice(0, 100)}`);
         await this.dragSelectSnippet(page, idx, b.from, b.to);
-        await sleep(Math.max(Math.round(between(1800, 2400)), voiceHoldMs('added')));
+        // v2: hold for the `added` line itself; its `+` lines play while the walk goes on to the next tabs.
+        await sleep(Math.max(Math.round(between(1800, 2400)), voiceHoldMs('added', isFlowV2())));
       }
 
       // Several code tabs share what is left of the `ide` line, so the first one does not flash

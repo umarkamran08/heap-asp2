@@ -148,3 +148,6 @@ c360a3cc600a909a  types.ts
 c0653d99a197803f  engine.ts
 92b9ffc75512e040  actions.ts
 63bae7e2ff4fc38f  engine.ts
+# 026d4cb (v2 shared fixes, 2026-12-08)
+1a64c7be8645be56  engine.ts
+bdbb79f12902b29a  voice.ts
