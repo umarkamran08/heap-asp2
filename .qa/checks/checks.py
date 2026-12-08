@@ -433,6 +433,26 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
         b["ok"] = b not in bad_black
     if bad_black:
         issues.append("black stretches: " + ", ".join(f"{fmt_t(b['start'])} ({b['dur']:.1f}s)" for b in bad_black))
+    # v2 takes (AUTORECORDER §2c, VOICE §5d): a still screen inside an allowed agent wait (v2-marks.json
+    # `waitWindows`, per shape: `sent` -> `result` / `build-error`) is the wait itself, and on a level-2 clip
+    # the closing lines play over the still result after the last `result` / `build-error` mark (RN phone).
+    v2 = page_info.get("findingFlow") == "v2"
+    wait_windows, still_tail_from = [], None
+    if v2:
+        try:
+            spec = json.loads((Path(__file__).resolve().parents[1] / "narrate" / "v2-marks.json").read_text(encoding="utf-8"))
+        except Exception:
+            spec = {}
+        pairs = ((spec.get("shapes") or {}).get(shape) or {}).get("waitWindows", spec.get("waitWindows", [["sent", "result"]]))
+        for a_lbl, b_lbl in pairs:
+            ends_ = sorted(float(m["t"]) for m in marks if m["label"] == b_lbl)
+            for m in marks:
+                if m["label"] == a_lbl:
+                    ts = float(m["t"])
+                    wait_windows.append((ts, next((e for e in ends_ if e >= ts), duration) + 1.0))
+        res = [float(m["t"]) for m in marks if m["label"] in ("result", "build-error")]
+        if page_info.get("level") == 2 and res:
+            still_tail_from = max(res)
     fz_out = []
     for f in freezes:
         end = f["end"] if f["end"] is not None else duration
@@ -443,10 +463,14 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
         rec = {"start": round(f["start"], 2), "end": round(end, 2), "dur": round(dur, 1),
                "segment": s["label"] if s else None, "kind": kind, "limit": limit,
                "to_end": f["end"] is None, "ok": dur <= limit}
+        if any(w0 - 0.5 <= f["start"] and end <= w1 for w0, w1 in wait_windows):
+            rec["ok"], rec["exempt"] = True, "v2 agent wait"
+        elif still_tail_from is not None and f["start"] >= still_tail_from - 6.0 and f["end"] is None:  # RN: the reply settles ~3.5 s before `result`
+            rec["ok"], rec["exempt"] = True, "v2 level-2 closing lines over the result"
         fz_out.append(rec)
-        if dur > limit:
+        if not rec["ok"]:
             issues.append(f"frozen {dur:.0f}s at {fmt_t(f['start'])} in '{rec['segment']}' ({kind}, limit {limit}s)")
-    if freezes and freezes[-1]["end"] is None and duration - freezes[-1]["start"] > 30:
+    if freezes and freezes[-1]["end"] is None and duration - freezes[-1]["start"] > 30 and not fz_out[-1].get("exempt"):
         issues.append(f"video frozen from {fmt_t(freezes[-1]['start'])} to the end")
 
     # ---- red scan + partly black

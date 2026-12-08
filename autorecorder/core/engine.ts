@@ -38,7 +38,7 @@ import { between, jitter, pause, seedTake } from './overlays/human';
 import { carryCursorToNextPage, clickTaskbarApp, ensureOverlays, IDE_ROUTE_PATH, installOverlayInitScript, TERMINAL_ROUTE_PATH } from './overlays/taskbar';
 import { timeoutsFor } from './timeouts';
 import { docEvidenceFor, dragSelect, highlightDocEvidence, highlightDocEvidenceV2, travelTo, type DocEvidenceItem } from './doc-evidence';
-import { armBeforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, setV2TailCut, SERVER_ERROR_MARK, v2TailCut } from './finding-flow';
+import { armBeforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, setV2TailCut, SERVER_ERROR_MARK, v2TailCut, setFindingShape, setV2LoadError, isV2BuildLoadError } from './finding-flow';
 import { type ActionContext, type PageRecordConfig, type RecorderTimeouts } from './types';
 
 /** Optional repo hook: readies the demo off camera while the doc and IDE play (React Native: cold-starts the app on the page). */
@@ -953,6 +953,7 @@ export class RecordingEngine {
       }
     }
     console.log('   ℹ️  No VERSIONS.md found (written in CI), versions tab skipped.');
+    if (voiceHasLine('versions')) console.warn("   ⚠️ the script has a 'versions' line but no VERSIONS.md was found: that line is dropped");
     return tabs;
   }
 
@@ -1820,7 +1821,9 @@ export class RecordingEngine {
     // `build` (compile/build-error, v2) records on the full path; only `doc` / `doc-terminal` are short shapes.
     const shaped = shape === 'doc' || shape === 'doc-terminal';
     // AUTORECORDER §2c: opt-in v2 finding flow on full / build / doc-shape pages; cleared for every other page.
-    setFindingFlow(!config.docOnly && shape !== 'doc-terminal' ? config.findingFlow : undefined);
+    // A docOnly page on v2 keeps the flag too, so its timeline carries findingFlow and gets the v2 voice-sync check.
+    setFindingFlow(shape !== 'doc-terminal' ? config.findingFlow : undefined);
+    setFindingShape(config.docOnly ? 'doc' : shape);
     const findings = shaped || isFlowV2() ? loadFindings() : undefined;
     const demoReady = prepareDemo && !config.docOnly && !shaped
       ? prepareDemo(config, this.rootDir).catch((e) => console.warn(`   ⚠️ demo prepare failed: ${e instanceof Error ? e.message : String(e)}`))
@@ -1897,7 +1900,7 @@ export class RecordingEngine {
       config.docUrl,
       shaped || isFlowV2()
         ? {
-            ...(shape !== 'full' ? { shape } : {}),
+            ...(shape !== 'full' ? { shape } : config.docOnly && isFlowV2() ? { shape: 'doc' } : {}),
             level: findings!.KNOWN_ISSUE.has(config.id) ? 2 : 1,
             ...(isFlowV2() ? { findingFlow: 'v2' } : {}),
           }
@@ -2073,6 +2076,7 @@ export class RecordingEngine {
         if (status >= 400 && config.demoMayError) {
           // Expected: the doc's code errors on this route. Film it; the page action continues.
           console.warn(`   ⚠️ Demo route returned HTTP ${status} (expected for this page: demoMayError).`);
+          setV2LoadError(true);
         } else if (status >= 400) {
           throw new Error(
             `Demo route returned HTTP ${status} (${config.demoUrl})`,
@@ -2107,7 +2111,16 @@ export class RecordingEngine {
         }
         // No .catch() here: if the demo never renders an interactive surface there
         // is nothing to record, and that must fail rather than warn.
-        if (config.demoMayError) {
+        if (isV2BuildLoadError()) {
+          // v2 `build`, the route crashed on load: no chat will come. Only wait for the error overlay (short).
+          await page.waitForSelector('nextjs-portal', { state: 'attached', timeout: 5000 }).catch(() => {});
+          await sleep(800);
+        } else if (config.demoMayError) {
+          if (isFlowV2() && shape === 'build') {
+            const w = `shape build: the demo route answered HTTP ${status} (no load error); the build may pass now, waiting for the chat as usual`;
+            warnings.push(w);
+            console.warn(`   ⚠️ ${w}`);
+          }
           // The route may never render a chat: settle on whatever it shows (usually the error overlay).
           await page.waitForSelector(SELECTORS.chatReady, { state: 'visible', timeout: 15000 }).catch(() => {});
           await sleep(1000);
@@ -2189,6 +2202,13 @@ export class RecordingEngine {
       // failure-terminal.ts). The diagnosed error, the browser console and the
       // log slices go to videos/logs/<id>.error.log. Never lets an evidence
       // problem hide the original failure.
+      // v2 `build` (bug 2026-12-08, heap-oap3 clf-headless-ui): the build passed, so no `build-error` mark and
+      // its line drops. Never faked: say so loudly (the finding may work now; re-check it or set shape full).
+      if (isFlowV2() && shape === 'build' && timelineMarks().some((m) => m.label === 'demo') && !timelineMarks().some((m) => m.label === 'build-error')) {
+        const w = 'shape build: no build error was shown this take (the build passed?): its build-error line is dropped; re-check the finding or set shape full';
+        warnings.push(w);
+        console.warn(`   ⚠️ ${w}`);
+      }
       await voiceTail().catch(() => {}); // the last line (e.g. a level-2 demo ending) plays out
       // v2 level 2 (no Notepad): the clip ends ~0.8 s after the closing line, not after the action's tail.
       if (isFlowV2() && timelineMarks().some((m) => m.label === 'result' || m.label === 'build-error') && !timelineMarks().some((m) => m.label === 'notepad')) {

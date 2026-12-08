@@ -2,7 +2,7 @@ import { type Locator, type Page } from 'playwright';
 import { isFast } from './fast';
 import { getGlobalCursorPos, humanGlide, idleNudge, sleep, smoothWheelBurst } from './overlays/cursor';
 import { rand } from './overlays/human';
-import { checkpoint, keyframe, mark, probeText } from './timeline';
+import { checkpoint, keyframe, keyframeNow, mark, probeText } from './timeline';
 import { voiceGate, voiceHoldMs } from './voice';
 
 /**
@@ -134,11 +134,26 @@ export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[
       console.log(`   ⏱️ evidence travel + select: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       // Hold the selection for the line: short looks with small cursor nudges, never a frozen hand.
       const until = Date.now() + Math.max(1500, voiceHoldMs('evidence'));
+      // The keyframe is taken inside the hold (~1 s before it ends) and awaited, with a selection on screen:
+      // fire-and-forget after the hold landed once the next spot had cleared it (heap-ntg2, 2026-12-08).
+      const shotAt = until - 1000;
+      let shot = false;
       while (Date.now() < until) {
-        await sleep(Math.min(700 + rand() * 500, Math.max(0, until - Date.now())));
-        if (until - Date.now() > 400) await idleNudge(page);
+        if (!shot && Date.now() >= shotAt) {
+          shot = true;
+          const sel = await page.evaluate(() => (window.getSelection()?.toString() ?? '').trim().length).catch(() => 0);
+          if (!sel) {
+            console.warn('   ⚠️ v2: evidence selection gone before the keyframe, selecting again');
+            await dragSelect(page, target, item.text).catch(() => false);
+          }
+          await keyframeNow('evidence');
+          continue;
+        }
+        const left = (shot ? until : shotAt) - Date.now();
+        await sleep(Math.min(700 + rand() * 500, Math.max(0, left)));
+        if (until - Date.now() > 400 && (shot || shotAt - Date.now() > 400)) await idleNudge(page);
       }
-      keyframe('evidence'); // the selection is still up: the frame shows the highlight
+      if (!shot) await keyframeNow('evidence'); // a hold shorter than 1 s: the selection is still up
     } catch (e) {
       console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
     }

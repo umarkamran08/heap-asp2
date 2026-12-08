@@ -1,5 +1,6 @@
 import { type Page } from 'playwright';
 import { isFast } from './fast';
+import { glideClick } from './glide-click';
 import { mark } from './timeline';
 import { voiceGate, voiceHasLine, voiceHoldMs } from './voice';
 
@@ -32,6 +33,29 @@ export function setFindingFlow(f: FindingFlow | undefined): void {
   waitingFired = 0;
   waitingLastAt = 0;
   tailCutS = null;
+  shape = 'full';
+  loadErrored = false;
+}
+
+let shape = 'full';
+let loadErrored = false;
+
+/** Engine: the page shape of this take (after setFindingFlow). */
+export function setFindingShape(s: string | undefined): void {
+  shape = s ?? 'full';
+}
+
+/** Engine: the v2 `build` page's demo route answered with an error status (it crashes on load). */
+export function setV2LoadError(on: boolean): void {
+  loadErrored = on;
+}
+
+/**
+ * v2 shape `build` whose route errored on load: no chat will ever be ready, so the engine's chat-ready
+ * wait and `waitForPageReady` skip (17 s + 30 s of silence on heap-asp1 hashbrown, 2026-12-08).
+ */
+export function isV2BuildLoadError(): boolean {
+  return isFlowV2() && shape === 'build' && loadErrored;
 }
 
 let tailCutS: number | null = null;
@@ -131,7 +155,15 @@ export const BUILD_ERROR_MARK = 'build-error';
  * error overlay, or a terminal with the build output). The `build-error` line starts, then the screen
  * is held for it (and its `+` lines). Outside v2 it only marks `error` and holds `fallbackMs`, as before.
  */
-export async function showBuildError(page: Page, detail: string, fallbackMs = 6000): Promise<void> {
+export async function showBuildError(
+  page: Page,
+  detail: string,
+  fallbackMs = 6000,
+  opts: { issue?: RegExp | string } = {},
+): Promise<void> {
+  // `issue`: the Next.js dev overlay can list several issues and open on another one (heap-asp1 hashbrown
+  // opened on the randomUUID note): step with the overlay's own next arrow until this one is up.
+  if (opts.issue) await bringOverlayIssue(page, opts.issue);
   if (!isFlowV2()) {
     mark('error', detail.slice(0, 160));
     await page.waitForTimeout(fallbackMs).catch(() => {});
@@ -140,4 +172,21 @@ export async function showBuildError(page: Page, detail: string, fallbackMs = 60
   await voiceGate(BUILD_ERROR_MARK);
   mark(BUILD_ERROR_MARK, detail.slice(0, 160));
   await page.waitForTimeout(Math.max(1500, voiceHoldMs(BUILD_ERROR_MARK))).catch(() => {});
+}
+
+/** Steps the Next.js dev overlay (open shadow root) to the issue whose text matches. Short probes; never throws. */
+export async function bringOverlayIssue(page: Page, issue: RegExp | string): Promise<boolean> {
+  const err = page.getByText(issue).first();
+  const seen = (ms: number) => err.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false);
+  let shown = await seen(4000);
+  for (let i = 0; i < 5 && !shown; i++) {
+    const next = page
+      .locator('[data-nextjs-dialog-error-next], button[aria-label*="next" i], [data-nextjs-dialog-error-index] ~ button')
+      .first();
+    if (!(await next.isVisible().catch(() => false))) break;
+    await glideClick(page, next).catch(() => {});
+    shown = await seen(1200);
+  }
+  if (!shown) console.warn(`   ⚠️ overlay issue not shown: ${String(issue)}`);
+  return shown;
 }

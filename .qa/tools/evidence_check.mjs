@@ -2,7 +2,7 @@
 // Evidence check (CI plan job, after drift): is every FINDING_EVIDENCE `text` still on the live doc page?
 // A finding clip whose highlight text is gone films a skipped drag-select, so such pages are held.
 //
-//   node .qa/tools/evidence_check.mjs --pages=a,b,c [--out=plan-out] [--summary=$GITHUB_STEP_SUMMARY]
+//   node .qa/tools/evidence_check.mjs --pages=a,b,c [--out=plan-out (default: <tmp>/evidence-check)] [--summary=$GITHUB_STEP_SUMMARY]
 //     -> <out>/evidence.json  {page: [missing texts]}  (pages with no evidence or all found are absent)
 //     -> <out>/evidence-keep.txt  pages minus those with missing evidence
 //     -> markdown table appended to --summary
@@ -32,12 +32,15 @@ const args = Object.fromEntries(
 );
 const REC = args.recorder || "autorecorder";
 const warn = (m) => console.log(`::warning::evidence check: ${m}`);
+// Without --out the files go to a temp folder, never into the repo (a local run left plan-out/ in the
+// repo root, 2026-12-08). CI passes --out=plan-out.
+const OUT_DIR = typeof args.out === "string" ? args.out : path.join(os.tmpdir(), "evidence-check");
 
 function loadMeta() {
   const files = fs.readdirSync(path.join(REC, "actions")).filter((f) => f.endsWith(".ts"));
   const recAbs = path.resolve(REC);
   const url = (f) => JSON.stringify(pathToFileURL(path.join(recAbs, f)).href);
-  const tmp = path.resolve(args.dump && args.dump !== true ? args.dump : path.join(args.out || "plan-out", "evidence-meta.json"));
+  const tmp = path.resolve(args.dump && args.dump !== true ? args.dump : path.join(OUT_DIR, "evidence-meta.json"));
   fs.mkdirSync(path.dirname(tmp), { recursive: true });
   const script = `import fs from 'node:fs';
 import path from 'node:path';
@@ -181,7 +184,8 @@ async function main() {
     for (const p of meta) p.evidence = (t[p.id] || []).map((text) => ({ text }));
   }
   if (args.dump) { console.log(`wrote ${args.dump} (${meta.length} pages)`); return; }
-  const OUT = args.out || "plan-out";
+  const OUT = OUT_DIR;
+  if (typeof args.out !== "string") console.log(`(no --out: writing to ${OUT})`);
   fs.mkdirSync(OUT, { recursive: true });
   const want = typeof args.pages === "string" ? args.pages.split(",").map((s) => s.trim()).filter(Boolean) : meta.map((p) => p.id);
   const byId = Object.fromEntries(meta.map((p) => [p.id, p]));

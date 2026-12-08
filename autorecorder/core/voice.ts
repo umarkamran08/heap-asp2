@@ -49,7 +49,7 @@ export function loadVoicePlan(root: string, pageId: string, clip: string): void 
     if (s && s.page === pageId) { script = s; break; }
   }
   script ??= readJson(join(dir, `${clip}.json`));
-  const segs: Seg[] = Array.isArray(script?.segments) ? script.segments : [];
+  const segs: Seg[] = numberRepeats(Array.isArray(script?.segments) ? script.segments : []);
   if (!segs.length) return;
   const dur = new Map<string, number>();
   const audioDir = join(root, 'narration', 'audio');
@@ -64,6 +64,23 @@ export function loadVoicePlan(root: string, pageId: string, clip: string): void 
     }
   }
   plan = { segs, durs: segs.map((s) => dur.get(s.text) ?? words(s.text) / WPS) };
+}
+
+/**
+ * A label written bare on several lines means its successive marks (owner, 2026-12-08: two `added` lines
+ * for two ADDED blocks put both on the first mark and the second block was scrolled past). The k-th bare
+ * line becomes `label#k` unless the script already names that occurrence. Same rule in narrate.py.
+ */
+export function numberRepeats(segs: Seg[]): Seg[] {
+  const seen = new Map<string, number>();
+  const explicit = new Set(segs.map((s) => s.at).filter((a) => a.includes('#')));
+  return segs.map((s) => {
+    if (s.at === '+' || s.at.includes('#')) return s;
+    const k = (seen.get(s.at) ?? 0) + 1;
+    seen.set(s.at, k);
+    if (k === 1 || explicit.has(`${s.at}#${k}`)) return s;
+    return { ...s, at: `${s.at}#${k}` };
+  });
 }
 
 /**

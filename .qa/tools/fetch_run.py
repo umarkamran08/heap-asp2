@@ -5,7 +5,7 @@
 
 The report job uploads run-<date> (summary, narration, checks, logs, timelines) plus the clips in
 run-<date>-clips-1..N (tools/split_clips.py). Each is downloaded on its own (retried up to 3 times)
-and unpacked into DIR, default 3-output/<date>/runs/<repo>/r<run-id>/run-<date>/: the same folder
+and unpacked into DIR (each retried 3 times with a pause; an empty download counts as failed), default 3-output/<date>/runs/<repo>/r<run-id>/run-<date>/: the same folder
 the single run-<date> zip used to give, so packet.py, deliver.py and the briefs read it unchanged.
 A run made before the split (one run-<date> only) downloads the same way.
 Exit 1 if any artifact still failed (the others are kept; run again to fetch only what is missing).
@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import shutil
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -35,7 +36,11 @@ def main():
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     full = f"{a.owner}/{a.repo}"
-    r = gh("api", f"repos/{full}/actions/runs/{a.run_id}/artifacts?per_page=100")
+    for attempt in range(3):  # the listing can hit a network error too
+        r = gh("api", f"repos/{full}/actions/runs/{a.run_id}/artifacts?per_page=100")
+        if r.returncode == 0:
+            break
+        time.sleep(3 * (attempt + 1))
     if r.returncode:
         sys.exit(f"cannot list artifacts: {r.stderr.strip()}")
     arts = [x for x in json.loads(r.stdout)["artifacts"] if x["name"].startswith("run-") and not x["expired"]]
@@ -51,15 +56,19 @@ def main():
         name = art["name"]
         if name in done:
             return name, "already here"
-        err = ""
+        err = "?"
         for attempt in range(3):
-            with tempfile.TemporaryDirectory() as tmp:
-                d = gh("run", "download", a.run_id, "-R", full, "-n", name, "-D", tmp)
-                if d.returncode == 0:
-                    shutil.copytree(tmp, out, dirs_exist_ok=True)
-                    return name, f"ok ({art['size_in_bytes'] / 1e6:.0f} MB)"
-                err = d.stderr.strip().splitlines()[-1:] or ["?"]
-        return name, f"FAILED: {err[0]}"
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    d = gh("run", "download", a.run_id, "-R", full, "-n", name, "-D", tmp)
+                    if d.returncode == 0 and any(Path(tmp).rglob("*")):
+                        shutil.copytree(tmp, out, dirs_exist_ok=True)
+                        return name, f"ok ({art['size_in_bytes'] / 1e6:.0f} MB)"
+                    err = (d.stderr.strip().splitlines()[-1:] or ["download gave no files"])[0]
+            except Exception as e:  # a network or copy error must not pass as fetched
+                err = f"{type(e).__name__}: {e}"
+            time.sleep(3 * (attempt + 1))
+        return name, f"FAILED after 3 tries: {err}"
 
     with ThreadPoolExecutor(max_workers=6) as ex:
         results = list(ex.map(one, sorted(arts, key=lambda x: x["name"])))
@@ -72,6 +81,10 @@ def main():
             done.add(name)
     done_p.write_text(json.dumps(sorted(done)))
     print(f"-> {out}")
+    lost = sorted({x["name"] for x in arts} - done)
+    if lost:  # never exit 0 with an artifact missing (2026-12-08: an empty .fetched.json and exit 0)
+        print(f"MISSING: {', '.join(lost)} (run again to fetch only these)", file=sys.stderr)
+        return 1
     return 1 if failed else 0
 
 

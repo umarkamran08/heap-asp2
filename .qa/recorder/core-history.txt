@@ -151,3 +151,10 @@ c0653d99a197803f  engine.ts
 # 026d4cb (v2 shared fixes, 2026-12-08)
 1a64c7be8645be56  engine.ts
 bdbb79f12902b29a  voice.ts
+# 0264671 (pre v2 shared fixes 2, 2026-12-08)
+ef39b3bd7e7e8843  doc-evidence.ts
+050efc30cbcd08f9  engine.ts
+228271458746460f  finding-flow.ts
+224229505729f81b  page-ready.ts
+e12bd6dd59d3525f  timeline.ts
+f3a18b7434d83c75  voice.ts

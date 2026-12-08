@@ -192,9 +192,9 @@ function stopListening(): void {
  * `caret: 'initial'` because Playwright's default hides the text caret with an injected style for
  * the duration of the shot, which would flicker in the video.
  */
-function frame(label: string, delayMs = 0): void {
+function frame(label: string, delayMs = 0): Promise<void> {
   const p = page;
-  if (!t0 || !p) return;
+  if (!t0 || !p) return Promise.resolve();
   const take = t0;
   const job = (async () => {
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
@@ -211,6 +211,15 @@ function frame(label: string, delayMs = 0): void {
     }
   })().catch(() => {});
   pending.push(job);
+  return job;
+}
+
+/**
+ * A keyframe the caller waits for (capped): the screenshot is taken before the step that follows changes
+ * the screen (v2 `evidence`: fire-and-forget landed after the next spot cleared the selection, heap-ntg2).
+ */
+export async function keyframeNow(label: string, capMs = 4500): Promise<void> {
+  await Promise.race([frame(label), new Promise((r) => setTimeout(r, capMs))]);
 }
 
 /** An extra screenshot for the frames folder at a moment worth seeing (e.g. a finished note). */

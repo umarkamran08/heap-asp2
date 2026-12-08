@@ -30,6 +30,7 @@
  * the other framework repos, which all have this same gap.
  */
 
+import { isV2BuildLoadError } from './finding-flow';
 import { type Page } from 'playwright';
 import { PROJECT } from '../config/project.config';
 import { SELECTORS } from '../config/selectors.config';
@@ -143,6 +144,11 @@ export async function waitForPageReady(
     label = 'page',
   } = opts;
 
+  // v2 `build` page whose route crashed on load: there is no chat to wait for (AUTORECORDER §2c).
+  if (isV2BuildLoadError()) {
+    console.log(`   ⏩ ${label}: v2 build shape, the route errored on load: no ready wait`);
+    return;
+  }
   const started = Date.now();
   const left = (): number => Math.max(1000, timeoutMs - (Date.now() - started));
 

@@ -201,6 +201,7 @@ def line_starts(segs, marks, durs, drop_missing=False):
     take selected one added block) gets None instead of an error, and so do the '+' lines chained to
     it: it is dropped, never played over another segment."""
     out = []
+    keys = number_repeats(segs)
     for i, s in enumerate(segs):
         if s["at"] == "+":
             if not out:
@@ -208,11 +209,25 @@ def line_starts(segs, marks, durs, drop_missing=False):
             out.append(None if out[-1] is None else out[-1] + durs[i - 1] + FOLLOW_GAP)
         else:
             try:
-                out.append(resolve(marks, s["at"]))
+                out.append(resolve(marks, keys[i]))
             except KeyError:
                 if not drop_missing:
                     raise
                 out.append(None)
+    return out
+
+def number_repeats(segs):
+    """Mark key per line: a label written bare on several lines means its successive marks (the k-th bare
+    `added` is `added#k`, unless the script names that occurrence itself). Same rule as core/voice.ts."""
+    explicit = {sg["at"] for sg in segs if "#" in sg["at"]}
+    seen, out = {}, []
+    for sg in segs:
+        at = sg["at"]
+        if at == "+" or "#" in at:
+            out.append(at); continue
+        seen[at] = seen.get(at, 0) + 1
+        k = seen[at]
+        out.append(at if k == 1 or f"{at}#{k}" in explicit else f"{at}#{k}")
     return out
 
 def resolve(marks, key):
@@ -394,6 +409,9 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
     for i, t in enumerate(starts):
         if t is None and _base(owner[i] or "") not in optional:
             issues.append(f"dropped line '{name(i)}' (its mark is not in the take)")
+    if (shape or "full") == "build" and not any(m["label"] == "build-error" for m in marks):
+        issues.append("shape build but no build error in this take (the build passed?): re-check the finding, "
+                      "or set the page's shape to full and rewrite its script")
     # In v2 the `evidence` mark fires before the text is found, so a missed highlight would still have its
     # line: a failed `evidence` checkpoint means the line played over nothing selected.
     for c in checkpoints:
@@ -467,7 +485,18 @@ def print_fit(fit):
         for x in vs["issues"]:
             print(f"    - {x}")
 
+def fit_audio_dir(a):
+    """fit: --audio-dir, else NARRATE_AUDIO_DIR, else the repo's narration/audio next to the script's
+    narration/scripts/ (otherwise every line was an estimate), else the shared default."""
+    if a.audio_dir:
+        return a.audio_dir
+    if os.environ.get("NARRATE_AUDIO_DIR"):
+        return os.environ["NARRATE_AUDIO_DIR"]
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(a.script))), "audio")
+    return d if os.path.isdir(d) else default_audio_dir()
+
 def cmd_fit(a):
+    a.audio_dir = fit_audio_dir(a)
     fit = compute_fit(a.script, a.timeline, a.audio_dir, a.clip, a.max_overlap, a.max_gap)
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.script)), f"{fit['clip']}.fit.json")
     save_json(out, fit)
@@ -947,8 +976,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="narrate.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    def common(p, fitopts=False, clipopt=True):
-        p.add_argument("--audio-dir", default=default_audio_dir())
+    def common(p, fitopts=False, clipopt=True, audio_default=True):
+        p.add_argument("--audio-dir", default=default_audio_dir() if audio_default else None)
         if fitopts:
             if clipopt:
                 p.add_argument("--clip", help="clip .webm/.mp4 (for the last slot's end; auto-found if omitted)")
@@ -956,7 +985,7 @@ def main(argv=None):
             p.add_argument("--max-gap", type=float, default=MAX_GAP)
         return p
 
-    p = common(sub.add_parser("fit"), True); p.add_argument("script"); p.add_argument("timeline")
+    p = common(sub.add_parser("fit"), True, audio_default=False); p.add_argument("script"); p.add_argument("timeline")
     p.add_argument("--out", help="fit json path (default <script dir>/<clip>.fit.json)"); p.set_defaults(fn=cmd_fit)
 
     p = common(sub.add_parser("tts")); p.add_argument("script")
