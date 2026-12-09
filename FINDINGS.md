@@ -45,7 +45,7 @@ Stack: @copilotkit/vue 1.91.0, @copilotkit/runtime 1.91.0 (npm latest), @ag-ui/c
 ### [WebMCP](https://docs.copilotkit.ai/vue/agent-spec/webmcp)
 
 **#20 `searchOrders` never reaches the Agent Spec agent, so the CopilotKit agent never calls it (team ✅; owner decision 2026-12-03: ❌ level 1).**
-- **Doc:** "With CopilotKit, a frontend tool you define can also be a WebMCP tool. Your own agent can call it." / "The same handler runs for your agent and for browser agents." (page rewritten 2026-12-04; the Vue `OrderSearch.vue` snippet is unchanged). No Agent Spec note.
+- **Doc:** "That line is the full integration. Your agent calls the tool as before." / "Any browser agent that supports WebMCP can now call it too, with the same handler." (page rewritten 2026-12-09; `OrderSearch.vue` now sets `webmcp: true`). No Agent Spec note.
 - **Result:** asked to use the searchOrders tool to find open orders, the agent replies that it can't access `searchOrders` and never calls it (CI run 46874174785). The frontend tool goes out in `RunAgentInput.tools`, which the Agent Spec adapter never reads (same cause as #2 and #3). The browser-agent (WebMCP) path was not tested.
 
 ## Minor notes
@@ -56,7 +56,6 @@ Stack: @copilotkit/vue 1.91.0, @copilotkit/runtime 1.91.0 (npm latest), @ag-ui/c
 - **#9** LangGraph / WayFlow: `backend/app.py` reads `agent.json`, which neither page gives (harness: `backend/make_agent_json.py`, `ADDED:`); the UI step is Next.js only (`pnpm dev`, "open `http://localhost:3000`") and points to the Vue quickstart, which registers `BuiltInAgent`, not the Agent Spec endpoint; "Check out the WayFlow / LangGraph runtime" links `/agent-spec/...` outside the Vue section.
 - **#10** Tool Call Rendering: the banner says "Not available for agent-spec yet" while the page gives an Agent Spec step; `WeatherToolCard` reads `parameters.city` but the Agent Spec tool argument is `location` (empty card heading).
 - **#11** WebMCP: `searchOrders()` (the reader's own app function) is never defined; stubbed in the harness.
-- **#21** WebMCP (2026-12-04 rewrite): the "Keep one tool private" snippet is React (`DeleteOrder.tsx`, `@copilotkit/react-core/v2`) on the Vue page, with "The option is the same for Vue `useFrontendTool`". Not filmed (side snippet).
 - **#12** Prebuilt Components / Threads Drawer: `agent-id` "my-agent" / "support" that nothing registers.
 - **#13** Slots: two different snippets are both titled `SupportChat.vue`.
 - **#14** Headless Threads: `server.ts` uses `agent` and `verifyAppSession` without defining them.

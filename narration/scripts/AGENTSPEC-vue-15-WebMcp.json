@@ -7,11 +7,11 @@
   },
   {
    "at": "evidence",
-   "text": "It says a frontend tool can also be a WebMCP tool, and your own agent can still call it."
+   "text": "It says adding webmcp true is the whole integration, and your agent calls the tool as before."
   },
   {
    "at": "evidence#2",
-   "text": "And that the same handler runs for your agent and for browser agents, umm, so both sides should work."
+   "text": "And browser agents can call it too, with the same handler, umm, so both sides should work."
   },
   {
    "at": "ide",

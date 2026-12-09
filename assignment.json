@@ -806,8 +806,7 @@
    "status": "❌",
    "findings": [
     20,
-    11,
-    21
+    11
    ],
    "notes": [
     "Issue: the Agent Spec agent never gets `searchOrders`, so it is never called."
@@ -833,16 +832,16 @@
     "level": 1,
     "evidence": [
      {
-      "text": "With CopilotKit, a frontend tool you define can also be a WebMCP tool. Your own agent can call it.",
+      "text": "That line is the full integration. Your agent calls the tool as before.",
       "caption": "The Agent Spec adapter never reads the run's tools, so searchOrders never reaches the model (FINDINGS.md #20)"
      },
      {
-      "text": "The same handler runs for your agent and for browser agents.",
+      "text": "Any browser agent that supports WebMCP can now call it too, with the same handler.",
       "caption": "Expected: the CopilotKit agent can call the tool too"
      }
     ],
     "note": [
-     "webmcp page says the same handler works for ur copilotkit agent and for browser agents",
+     "webmcp page says webmcp: true is the full integration and ur agent calls the tool as before",
      "asked the agent to use searchorders to find my open orders",
      "it never calls it,just says it cant access the searchorders tool",
      "the tool is sent with the run but the agent spec adapter drops it,only the messages go thru",
