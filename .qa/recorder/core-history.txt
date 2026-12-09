@@ -158,3 +158,5 @@ ef39b3bd7e7e8843  doc-evidence.ts
 224229505729f81b  page-ready.ts
 e12bd6dd59d3525f  timeline.ts
 f3a18b7434d83c75  voice.ts
+# pre-click-count-fix core (2026-12-09)
+556e0a353282f333  actions.ts

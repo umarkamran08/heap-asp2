@@ -742,11 +742,14 @@ export const runStandardAction: PageActionHandler = async (
     if (box) {
       await humanGlide(page, box.x + box.width / 2, box.y + box.height / 2, 20);
       await sleep(600);
+      // Counted before the click: a fast reply (Antigravity Vue governed-actions, 2026-12-09, run
+      // over 0.7 s after the click) landed inside the beat below, was counted as "before", and the
+      // wait then reported nothing rendered with the reply on screen.
+      sinceMsgCount = Math.max(sinceMsgCount, await getAssistantMessageCount(page));
       await humanClick(page);
       logAction('click', demo.click.selector);
       console.log(`   ✓ Clicked ${demo.click.selector}`);
       await beat(demo.click.beatMs ?? 800);
-      sinceMsgCount = Math.max(sinceMsgCount, await getAssistantMessageCount(page));
     } else {
       ctx.fail(demo.click.missing);
     }
