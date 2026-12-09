@@ -19,6 +19,7 @@ warnings = []
 
 
 FRESH_ONLY = None  # report date (YYYY-MM-DD) when --fresh-only is given
+TODAY_ONLY = None  # date (YYYY-MM-DD) when --today-only is given: rows not filmed that day get an empty result cell
 
 
 def esc(s):
@@ -85,6 +86,8 @@ def cell(a, p):
     # Owner, 2026-11-18: guide rows are no longer marked "❌ Blocked" when the quickstart is blocked
     # (old QA-RULES 8b). Each page shows its own result; the quickstart problem is reported once, on the
     # quickstart row. A page never built (notTested) just says so.
+    if TODAY_ONLY and not any(l.get('filmed') == TODAY_ONLY for l in p.get('links', [])):
+        return ''
     if p.get('kind', 'guide') == 'guide' and p.get('notTested'):
         return '<br>'.join(['–', esc('Not tested: the quickstart gives no setup to build on.')])
     return (team_cell if a['report']['style'] == 'team' else status_cell)(a, p)
@@ -242,8 +245,10 @@ def main():
     ap.add_argument('assignments', nargs='+')
     ap.add_argument('--out', required=True)
     ap.add_argument('--fresh-only', metavar='DATE', help='blocked-quickstart guide rows not filmed on DATE: no clip, "not retested"')
+    ap.add_argument('--today-only', metavar='DATE', help='rows with no link filmed on DATE keep their label but get an empty result cell')
     args = ap.parse_args()
-    global FRESH_ONLY
+    global FRESH_ONLY, TODAY_ONLY
+    TODAY_ONLY = args.today_only
     FRESH_ONLY = args.fresh_only
     assignments = [load(p) for p in args.assignments]
     for p, a in zip(args.assignments, assignments):

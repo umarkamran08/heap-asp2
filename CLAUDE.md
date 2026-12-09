@@ -19,7 +19,7 @@ Docs QA harness for CopilotKit + Agent Spec (vue): https://docs.copilotkit.ai/vu
 
 ## This repo
 
-- GitHub: `MMMustafakamran/heap-asp2` (branch `main`).
+- GitHub: `umarkamran08/heap-asp2` (branch `main`).
 - Ports (never 3000 / 8000):
   - **5360**: frontend (Vite)
   - **8360**: the Vue quickstart's own server.ts (BuiltInAgent, quickstart route)

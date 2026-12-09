@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download one daily CI run's artifacts in parallel and unpack them into one run folder.
 
-  python fetch_run.py <repo> <run-id> [--owner MMMustafakamran] [--date YYYY-MM-DD] [--out DIR]
+  python fetch_run.py <repo> <run-id> [--owner <registry owner>] [--date YYYY-MM-DD] [--out DIR]
 
 The report job uploads run-<date> (summary, narration, checks, logs, timelines) plus the clips in
 run-<date>-clips-1..N (tools/split_clips.py). Each is downloaded on its own (retried up to 3 times)
@@ -31,7 +31,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("repo")
     ap.add_argument("run_id")
-    ap.add_argument("--owner", default="MMMustafakamran")
+    ap.add_argument("--owner", default=json.load(open(Path(__file__).resolve().parents[3] / "registry.json", encoding="utf-8"))["owner"])
     ap.add_argument("--date", help="default: from the run-<date> artifact name")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()

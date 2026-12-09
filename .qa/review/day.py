@@ -46,7 +46,7 @@ def repo_dirs():
 
 
 def snapshot(repo_dir, repo, run_id, tmp):
-    sha = subprocess.run(["gh", "run", "view", run_id, "-R", f"MMMustafakamran/{repo}", "--json", "headSha", "-q", ".headSha"],
+    sha = subprocess.run(["gh", "run", "view", run_id, "-R", f"{json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'registry.json'), encoding='utf-8'))['owner']}/{repo}", "--json", "headSha", "-q", ".headSha"],
                          capture_output=True, text=True, timeout=60).stdout.strip()
     if not sha:
         return None, None
