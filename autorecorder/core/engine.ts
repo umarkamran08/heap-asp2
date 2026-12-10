@@ -1440,11 +1440,11 @@ export class RecordingEngine {
 
   /**
    * AUTORECORDER §2a (owner, 2026-12-09): the `also` segment of a combined failure video. After the main
-   * page's own result, each covered (`sameAs`) page's doc opens in the same window: one `also` mark per
-   * page (`also`, `also#2` ...), a look at its title, a quick travel to its first evidence text (else its
-   * first code block), and a hold. The holds share the `also` voice (its line and `+` lines, plus any
-   * `also#n` line) so the pages flip under the voice, never faster than ALSO_MIN_MS a page. Ends with an
-   * unvoiced `also-end` mark (v2-marks.json `waitWindows`: the segment is not silence to fill). Never throws.
+   * page's own result, each covered (`sameAs`) page's doc opens in the same window under its own `also`
+   * mark (`also`, `also#2` ...): a look at its title, a quick travel to its first evidence text, which is
+   * drag-selected (no evidence: its first code block), and a hold. A page with its own `also#n` line is held
+   * for that line (at least ALSO_MIN_MS); pages without one share the voice still playing (a long group named
+   * in one line). Ends with an unvoiced `also-end` mark (v2-marks.json `waitWindows`). Never throws.
    */
   private async showAlsoPages(
     page: Page,
@@ -1453,7 +1453,8 @@ export class RecordingEngine {
     warn: (m: string) => void,
   ): Promise<void> {
     if (isFast() || !covered.length) return;
-    const ALSO_MIN_MS = 3500; // mark to leaving: the load (~1 s) plus ~2.5 s on the title and snippet
+    const ALSO_MIN_MS = 4000; // mark to leaving: the load (~1 s) plus ~3 s on the highlighted text
+    const SELECTED_MIN_MS = 2500; // the highlight stays at least this long
     console.log(`\n🔁 Also affects ${covered.length} page(s): ${covered.map((c) => c.label).join(', ')}`);
     await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
     let voiceEndAt = 0;
@@ -1462,11 +1463,13 @@ export class RecordingEngine {
       await voiceGate(ALSO_MARK);
       mark(ALSO_MARK, `${c.id}: ${c.label}`);
       const t0 = Date.now();
-      voiceEndAt = Math.max(voiceEndAt, t0 + voiceHoldMs(ALSO_MARK)); // also#n with a line of its own extends it
+      const ownLine = voiceHasLine(`${ALSO_MARK}#${i + 1}`);
+      voiceEndAt = Math.max(voiceEndAt, t0 + voiceHoldMs(ALSO_MARK));
       if (!c.url) {
         warn(`also: ${c.id} has no doc URL, not shown`);
         continue;
       }
+      let selectedAt = 0;
       try {
         await carryCursorToNextPage(page);
         await page.goto(c.url, { waitUntil: 'domcontentloaded', timeout: timeouts.docNavMs });
@@ -1474,16 +1477,32 @@ export class RecordingEngine {
         await ensureOverlays(page, 'chrome');
         await humanGlide(page, 760 + between(-80, 80), 300 + between(-40, 40));
         await waitForDocSettled(page, 2500);
-        await sleep(400 + between(0, 300)); // a look at the title
+        await sleep(300 + between(0, 250)); // a look at the title
         const snip = await this.alsoSnippet(page, c);
-        if (snip) await travelTo(page, snip.target, snip.text);
-        else warn(`also: ${c.id}: no evidence text or code block found on ${c.url}, title only`);
-        keyframe(ALSO_MARK);
+        if (snip?.text) {
+          await travelTo(page, snip.target, snip.text);
+          let ok = await dragSelect(page, snip.target, snip.text);
+          if (!ok) ok = await dragSelect(page, snip.target, snip.text).catch(() => false);
+          if (ok) selectedAt = Date.now();
+          void checkpoint('also', `${c.id}: doc shows "${snip.text}" (selected)`, () => (ok ? snip.text ?? null : null));
+        } else if (snip) {
+          await travelTo(page, snip.target);
+          const box = await scrollDocCodeBlockIntoView(page, { scroll: false });
+          if (box) {
+            await dragSelectDocCode(page, box);
+            selectedAt = Date.now();
+          }
+        } else warn(`also: ${c.id}: no evidence text or code block found on ${c.url}, title only`);
+        keyframe(ALSO_MARK, 600);
       } catch (e) {
         warn(`also: ${c.id} (${c.url}): ${diagnoseError(e, 'doc-page')}`);
       }
-      const share = Math.max(0, voiceEndAt - t0) / (covered.length - i);
-      await pause(Math.max(1200, Math.max(ALSO_MIN_MS, share) - (Date.now() - t0)), 0.1);
+      // Own line: hold for it. No line of its own: share whatever voice is still playing with the pages left.
+      const target = ownLine
+        ? Math.max(ALSO_MIN_MS, voiceHoldMs(ALSO_MARK) + (Date.now() - t0))
+        : Math.max(ALSO_MIN_MS, Math.max(0, voiceEndAt - t0) / (covered.length - i));
+      const minSel = selectedAt ? SELECTED_MIN_MS - (Date.now() - selectedAt) : 0;
+      await pause(Math.max(800, target - (Date.now() - t0), minSel), 0.1);
     }
     mark(ALSO_END_MARK);
     setAlsoEnd(timelineNow());

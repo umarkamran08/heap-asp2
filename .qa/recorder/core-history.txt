@@ -166,3 +166,5 @@ d06e31ce8961db24  finding-flow.ts
 2444b9d788e239a5  findings.ts
 # first sameAs core, 453e257 (2026-12-09)
 f1e25d3368b088d8  engine.ts
+# sameAs follow-up core, b0e5615 (2026-12-10)
+700a04ae9111a86c  engine.ts
