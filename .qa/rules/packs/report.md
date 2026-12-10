@@ -41,6 +41,10 @@ In this order, each part separated by `<br>`:
    - Several minor issues: `Minor Issue: ` then `1) ...`, `2) ...`, each on its own line.
    - Temperature-only pages: ✅ + `Note: the agent code on the page has temperature: 0, gpt-5-mini rejects it (400). Recorded with it removed.`
 
+**Combined failure video** (AUTORECORDER §2a, owner 2026-12-09):
+- The **main page's** row keeps its own result and Loom, then one more line: `Also covers: <page names>`.
+- A **`sameAs`** row shows the main page's status emoji, then `Same issue as <main page name> (#N)`, the name linked to the main page's Loom; no clip or notes of its own. `build.py` renders both from `sameAs`; with `--today-only` a `sameAs` row is filled when its main page was filmed that day.
+
 ### Hard-failure block (❌, page unusable)
 
 After the link, in place of an `Issue:` line, one line each:

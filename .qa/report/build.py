@@ -82,12 +82,53 @@ def status_cell(a, p):
     return '<br>'.join(first + notes)
 
 
+def main_of(a, p):
+    """The main page a `sameAs` page points at (AUTORECORDER §2a), or None."""
+    return next((q for q in a['pages'] if q.get('id') == p.get('sameAs')), None) if p.get('sameAs') else None
+
+
+def covered_by(a, p):
+    """The visible pages whose `sameAs` is this page, in assignment order."""
+    return [q for q in a['pages'] if q.get('sameAs') == p.get('id') and visible(q)]
+
+
+def findings_tag(p):
+    return '(' + ', '.join(f'#{n}' for n in p.get('findings') or []) + ')' if p.get('findings') else ''
+
+
+def same_as_cell(a, p, m):
+    """Owner 2026-12-09: a covered row shows its main page's status and points at the main page's video."""
+    links = [l for l in m.get('links', []) if l.get('clip') or l.get('loom')]
+    name = esc(m['label'])
+    ref = f'<a href="{href(links[0])}">{name}</a>' if links else name
+    if not links:
+        warnings.append(f"{a['repo']}: {p['id']}: sameAs {m['id']}, which has no clip yet")
+    line = f'Same issue as {ref} {esc(findings_tag(p))}'.rstrip()
+    st = m['status']
+    if a['report']['style'] == 'team':
+        return '<br>'.join([st, line])
+    return '<br>'.join([esc(st + (' ' + STATUS_WORDS[st] if st in STATUS_WORDS else '')), f'<span style="font-size:9pt">{line}</span>'])
+
+
 def cell(a, p):
     # Owner, 2026-11-18: guide rows are no longer marked "❌ Blocked" when the quickstart is blocked
     # (old QA-RULES 8b). Each page shows its own result; the quickstart problem is reported once, on the
     # quickstart row. A page never built (notTested) just says so.
+    m = main_of(a, p)
+    if m is not None:
+        # a sameAs row is filled on the days its main page was filmed (--today-only)
+        if TODAY_ONLY and not any(l.get('filmed') == TODAY_ONLY for l in m.get('links', [])):
+            return ''
+        return same_as_cell(a, p, m)
     if TODAY_ONLY and not any(l.get('filmed') == TODAY_ONLY for l in p.get('links', [])):
         return ''
+    cov = covered_by(a, p)
+    if cov:
+        also = 'Also covers: ' + ', '.join(q['label'] for q in cov)
+        out = (team_cell if a['report']['style'] == 'team' else status_cell)(a, p)
+        if a['report']['style'] == 'team':
+            return '<br>'.join([out, esc(also)]) if out else out
+        return '<br>'.join([out, f'<span style="font-size:9pt">{esc(also)}</span>'])
     if p.get('kind', 'guide') == 'guide' and p.get('notTested'):
         return '<br>'.join(['–', esc('Not tested: the quickstart gives no setup to build on.')])
     return (team_cell if a['report']['style'] == 'team' else status_cell)(a, p)

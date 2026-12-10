@@ -59,6 +59,7 @@
      "findings": {"type": "array", "items": {"type": "integer"}, "description": "FINDINGS.md numbers of the repo"},
      "notes": {"type": "array", "items": {"type": "string"}, "description": "one line each (Issue: / Note: / Minor Issue: / 1) ...); `code` marks are stripped on render"},
      "finding": {"$ref": "#/$defs/finding"},
+     "sameAs": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "combined failure video (AUTORECORDER §2a): id of the main page whose video covers this page (same findings and status); not filmed itself, daily quick check only"},
      "block": {
       "type": ["object", "null"],
       "description": "hard-failure block (team style)",

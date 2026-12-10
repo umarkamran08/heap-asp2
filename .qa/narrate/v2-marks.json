@@ -1,7 +1,7 @@
 {
   "flow": "v2",
-  "about": "Opt-in v2 finding flow (AUTORECORDER §2c, VOICE §5d): which script lines the v2 take can carry and must carry. Read by tools/evidence_check.mjs (plan job: a v2 page whose script breaks these is held) and narrate.py fit (the take: voice-sync checks). Labels are matched without their #n suffix. `shapes` overrides allowed/required/forbidden/closingPlusAfter/waitWindows for a page shape (the page config's `shape`; default `full` = the top-level keys).",
-  "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "click", "sent", "waiting", "result", "server-error", "notepad", "covers"],
+  "about": "Opt-in v2 finding flow (AUTORECORDER §2c, VOICE §5d): which script lines the v2 take can carry and must carry. Read by tools/evidence_check.mjs (plan job: a v2 page whose script breaks these is held) and narrate.py fit (the take: voice-sync checks). Labels are matched without their #n suffix. `shapes` overrides allowed/required/forbidden/closingPlusAfter/waitWindows for a page shape (the page config's `shape`; default `full` = the top-level keys). Combined failure videos (AUTORECORDER §2a): a main page whose video covers sameAs pages carries an `also` line (`coveringRequired`) and, on level 2, its closing `+` follows `also` (`closingPlusAfterCovering`); the `also` segment up to `also-end` is not silence to fill (`waitWindows`).",
+  "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "click", "sent", "waiting", "result", "server-error", "notepad", "also"],
   "optional": ["waiting", "server-error", "click"],
   "required": {
     "level1": ["doc", "evidence", "ide", "demo", "result", "notepad"],
@@ -21,10 +21,10 @@
   },
   "maxGapS": 4.0,
   "maxOverlapS": 0.1,
-  "waitWindows": [["sent", "result"]],
+  "waitWindows": [["sent", "result"], ["also", "also-end"]],
   "shapes": {
     "doc": {
-      "allowed": ["doc", "evidence", "dead-link", "notepad"],
+      "allowed": ["doc", "evidence", "dead-link", "notepad", "also"],
       "required": {
         "level1": ["doc", "evidence", "notepad"],
         "level2": ["doc", "evidence"]
@@ -37,10 +37,14 @@
         "level1": "notepad",
         "level2": "evidence"
       },
-      "waitWindows": []
+      "waitWindows": [["also", "also-end"]],
+      "closingPlusAfterCovering": {
+        "level1": "notepad",
+        "level2": "also"
+      }
     },
     "build": {
-      "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "sent", "waiting", "build-error", "server-error", "notepad", "covers"],
+      "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "sent", "waiting", "build-error", "server-error", "notepad", "also"],
       "required": {
         "level1": ["doc", "evidence", "ide", "demo", "build-error", "notepad"],
         "level2": ["doc", "ide", "demo", "build-error"]
@@ -53,7 +57,12 @@
         "level1": "notepad",
         "level2": "build-error"
       },
-      "waitWindows": [["sent", "build-error"]]
+      "waitWindows": [["sent", "build-error"], ["also", "also-end"]]
     }
+  },
+  "coveringRequired": ["also"],
+  "closingPlusAfterCovering": {
+    "level1": "notepad",
+    "level2": "also"
   }
 }

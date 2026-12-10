@@ -12,6 +12,7 @@
 //        shape: the page config's `shape` (AUTORECORDER §2b; default "full"); level: 2 when the page is in KNOWN_ISSUE, else 1
 //        findingFlow: "v2" for pages on the opt-in v2 finding flow (AUTORECORDER §2c), else null
 //        added: v2 pages only, the number of ADDED / addedText blocks across the page's IDE tabs
+//        covers: how many sameAs pages this page's video covers; sameAs: a covered page's main page (AUTORECORDER §2a)
 //   v2 pages: their narration script must fit the v2 marks (../narrate/v2-marks.json); a page whose
 //   script has a line the v2 take won't mark, or lacks a required line, is held like missing evidence.
 //
@@ -46,6 +47,8 @@ function loadMeta() {
 import path from 'node:path';
 const cfg = await import(${url("config/pages.config.ts")});
 const tags = await import(${url("core/code-tags.ts")});
+// AUTORECORDER §2a: sameAs pairs from assignment.json (covers = how many pages this page's video covers).
+const F = (await import(${url("core/findings.ts")})).loadFindings();
 // ADDED / addedText blocks across the page's IDE tabs (the engine selects each under its own added#n line).
 const addedCount = (p) => {
   let n = 0;
@@ -66,7 +69,8 @@ for (const f of [${files.map((f) => url("actions/" + f)).join(",")}]) {
 const out = cfg.PAGES.map((p) => ({ id: p.id, filename: p.filename, docUrl: p.docUrl,
   demoMayError: !!p.demoMayError, docOnlyAction: !!p.docOnlyAction, evidence: ev[p.id] || [],
   shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null,
-  added: p.findingFlow === 'v2' && (p.shape || 'full') !== 'doc' ? addedCount(p) : 0 }));
+  added: p.findingFlow === 'v2' && (p.shape || 'full') !== 'doc' ? addedCount(p) : 0,
+  covers: ((F.COVERS || {})[p.id] || []).length, sameAs: (F.SAME_AS || {})[p.id] || null }));
 fs.writeFileSync(${JSON.stringify(tmp)}, JSON.stringify(out));
 process.exit(0);
 `;
@@ -169,9 +173,17 @@ function v2ScriptIssues(pages) {
     const addedLines = labels.filter((at) => base(at) === "added").length;
     if (p.added && addedLines < p.added) why.push(`${p.added} ADDED block(s) in the IDE tabs but only ${addedLines} 'added' line(s)`);
     for (const f of spec.forbidden[lv] || []) if (labels.some((at) => base(at) === f)) why.push(`'${f}' line on a ${lv} clip (never marked)`);
+    // A combined failure video (AUTORECORDER §2a): an `also` line naming the covered pages; on level 2 the
+    // closing `+` follows it. A page that covers nothing never shows an `also` segment.
+    const alsoLines = labels.filter((at) => base(at) === "also");
+    if (p.covers) {
+      for (const r of spec.coveringRequired || ["also"]) if (!labels.some((at) => base(at) === r)) why.push(`no '${r}' line (the video covers ${p.covers} sameAs page(s))`);
+      for (const at of alsoLines) if (Number(at.split("#")[1] || 1) > p.covers) why.push(`line '${at}': only ${p.covers} covered page(s)`);
+    } else if (alsoLines.length) why.push("'also' line, but no page is sameAs this one (the take shows no covered pages)");
+    const closing = (p.covers && (spec.closingPlusAfterCovering || {})[lv]) || spec.closingPlusAfter[lv];
     const lastAnchor = [...segs].reverse().find((x) => x.at !== "+")?.at;
-    if (segs[segs.length - 1].at !== "+" || base(lastAnchor || "") !== spec.closingPlusAfter[lv])
-      why.push(`the closing line must be a '+' after '${spec.closingPlusAfter[lv]}'`);
+    if (segs[segs.length - 1].at !== "+" || base(lastAnchor || "") !== closing)
+      why.push(`the closing line must be a '+' after '${closing}'`);
     if (why.length) out[p.id] = why;
   }
   return out;
@@ -190,7 +202,8 @@ async function main() {
   const want = typeof args.pages === "string" ? args.pages.split(",").map((s) => s.trim()).filter(Boolean) : meta.map((p) => p.id);
   const byId = Object.fromEntries(meta.map((p) => [p.id, p]));
   const missing = {}, rows = [], errors = [];
-  const v2 = v2ScriptIssues(meta.filter((p) => want.includes(p.id) && p.findingFlow === "v2"));
+  // sameAs pages are not filmed (their main page's video covers them), so their scripts are not checked.
+  const v2 = v2ScriptIssues(meta.filter((p) => want.includes(p.id) && p.findingFlow === "v2" && !p.sameAs));
   for (const id of want) {
     const p = byId[id];
     if (!p || !p.evidence.length) continue;
@@ -212,6 +225,8 @@ async function main() {
   if (Object.keys(missing).length) {
     md += `**Held: evidence not on the live page** (not recorded; update FINDING_EVIDENCE or the finding)\n\n| Page | Missing text |\n|---|---|\n`;
     for (const [id, ts] of Object.entries(missing)) for (const t of ts) md += `| ${id} | \`${esc(t)}\` |\n`;
+    // AUTORECORDER §2a: a sameAs page whose doc text is gone may no longer fail like its main page.
+    for (const id of Object.keys(missing)) if (byId[id]?.sameAs) md += `\n**split: ${id} no longer matches ${byId[id].sameAs}** (its evidence text left the doc): check it, give it its own video if it differs\n`;
   }
   if (Object.keys(v2).length) {
     md += `\n**Held: v2 narration script does not fit the v2 marks** (fix narration/scripts, then narrate.py tts)\n\n| Page | Problem |\n|---|---|\n`;

@@ -52,7 +52,7 @@ Finding clip shape, ~7-9 lines (level 1; level 2 in VOICE §5a):
 | `action` (`action#2` on React Native) | what I'm asking the agent |
 | `sent` or `waiting` | one short, natural reaction while it works ("hm, it's thinking", "taking a sec"). Never a stock narrator line such as "ok, it's going, let's watch the progress" (rule 2) |
 | `result` | what's wrong, as seen on screen, in general terms (rule 4) |
-| `covers` (shared clip only, AUTORECORDER §2a) | the other pages have the same problem and why ("and it's the same on surfaces, catalogs and the rest, they all build on this"). Before the recorder has the `covers` mark, this goes as a `result +` line |
+| `also` (combined failure video only, AUTORECORDER §2a) | as the covered pages' docs flip by: they fail the same way, named casually (rule 8) |
 | `notepad` | recap (full clips only, rule 5) |
 | `+` | polite close, last line of the clip (rule 6) |
 
@@ -75,6 +75,7 @@ Finding clip shape, ~7-9 lines (level 1; level 2 in VOICE §5a):
    - "So, umm, worth a look when you get a chance."
    - "That's it for this page, it needs a fix."
 7. Style: casual, short sentences, natural fillers ("ok so", "basically", "yeah"), plus **a few "umm" / "uh" / "ahh"** (one or two per segment, at natural hesitation points, not every sentence). Don't over-explain. Spell out what TTS would misread ("example dot com").
+8. **Also line (`also`, combined failure video, AUTORECORDER §2a):** said as the covered pages' docs open one after another. Name them casually and say they fail the same way, true whatever the reply was on screen ("and it's the same story on the sidebar, popup and voice pages, same missing code"). A long list gets its group name ("the eight Components pages", "the rest of the Components section") instead of every page. No reasons beyond the main page's. Size it to the segment (~3 s a page, VOICE §4 pace); an optional `also#n` line may name a later page. Level 1: Notepad follows; level 2: the closing `+` follows `also`.
 
 ## VOICE §5a. Short script (level 2: already reported)
 The clip is doc → IDE → demo and ends there: no evidence highlight, no Notepad. About 6-7 lines: `doc` (page + framework, rule 1, no evidence line), `ide` (+ `added` lines when the clip shows added code, rule 3), `versions` (optional, short), `demo`, `action` (`action#2` on React Native), `sent` or `waiting`, `result` (same problem as the report row, in one or two sentences), then `+` with the close (rule 6). No reasons or root-cause explaining: the team already reported it.
@@ -92,10 +93,11 @@ Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and styl
 - `click` (optional): a tap before the prompt (RN suggestion chip), what's tapped.
 - `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `waiting#2` (optional, only on pages whose agent takes 40 s or more: a second short "still going" line ~30 s later), `result` + `+`.
 - `server-error` (only when a server prints an error): what the terminal shows, in general terms.
+- `also` (only when the page's video covers `sameAs` pages, AUTORECORDER §2a): rule 8; after `server-error`, before `notepad`. Optional `also#2` … lines for later pages.
 - `notepad` + closing `+`.
-- Level 2: the closing `+` follows `result`; the clip stops right after it, so nothing needs to cover a tail. On React Native the phone screen is still under these lines: keep the closing lines (after `result`) under ~25 s; the clip checks don't count that still tail as a frozen video.
+- Level 2: the closing `+` follows `result` (a covering page: follows `also`); the clip stops right after it, so nothing needs to cover a tail. On React Native the phone screen is still under these lines: keep the closing lines (after `result`) under ~25 s; the clip checks don't count that still tail as a frozen video.
 - If VERSIONS.md is the page's main IDE file: `ide` (short), then `versions` straight after it, then the `added` / `+` lines over the other tabs.
-- Doc-only shape (`shape: 'doc'`): `doc`, one `evidence` per spot (say what's missing or wrong), `dead-link` if the page links to a 404, `notepad` + closing `+` (level 2: the closing `+` follows the last `evidence`).
+- Doc-only shape (`shape: 'doc'`): `doc`, one `evidence` per spot (say what's missing or wrong), `dead-link` if the page links to a 404, `also` when the page covers others, `notepad` + closing `+` (level 2: the closing `+` follows the last `evidence`, or `also`).
 - Build-error shape (`shape: 'build'`): as the full flow up to `demo`; then optional `sent` ("putting the page's line back, it rebuilds"), `build-error` (what the compile error says, in general terms), optional `server-error`, `notepad` + closing `+` (level 2: after `build-error`).
 
 Allowed labels, required lines per level, the optional ones and the closing `+` rule: `narrate/v2-marks.json`, checked before the run (plan job) and after it (`narrate.py fit` → `voiceSync`).

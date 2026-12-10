@@ -160,3 +160,9 @@ e12bd6dd59d3525f  timeline.ts
 f3a18b7434d83c75  voice.ts
 # pre-click-count-fix core (2026-12-09)
 556e0a353282f333  actions.ts
+# pre-sameAs core (2026-12-09)
+01016dd4ccc03825  engine.ts
+d06e31ce8961db24  finding-flow.ts
+2444b9d788e239a5  findings.ts
+# first sameAs core, 453e257 (2026-12-09)
+f1e25d3368b088d8  engine.ts

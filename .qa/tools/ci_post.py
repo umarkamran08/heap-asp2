@@ -245,6 +245,48 @@ def record_md(videos):
     return md
 
 
+def same_as_md(videos):
+    """AUTORECORDER §2a: the daily quick check of each `sameAs` page (videos/same-as/<id>.json, written by
+    the recorder instead of a clip) against its main page's take. A covered page that passes, or whose main
+    page passes while it still fails, is flagged "split" so the owner can give it its own video."""
+    files = sorted((videos / "same-as").glob("*.json")) if (videos / "same-as").is_dir() else []
+    if not files:
+        return ""
+    rr = videos / "RECORD_RESULTS.json"
+    takes = {x.get("id"): x for x in (json.loads(rr.read_text(encoding="utf-8")).get("results", []) if rr.exists() else [])}
+    rows, splits = [], []
+    for f in files:
+        try:
+            c = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        pid, main = c.get("id"), c.get("sameAs")
+        m = takes.get(main)
+        main_res = ("not filmed this run" if m is None else
+                    "failed: " + (m.get("error") or "")[:120] if not m.get("success") else "take passed the recorder's checks")
+        still = c.get("stillFails")
+        if still is False and c.get("mode") == "probe" and m is not None and m.get("success"):
+            verdict = "both pass the recorder's checks (it cannot see this failure): matches, by eye"
+        elif still is False:
+            verdict = f"**split: {pid} no longer matches {main}** (it passes its check now)"
+            splits.append(verdict)
+        elif still is True and m is not None and m.get("success") and c.get("mode") == "probe":
+            # Expected for most pairs: the recorder's checks often cannot see a level-2 failure on the main take.
+            verdict = f"matches? {pid}'s probe fails, {main}'s take passed the recorder's checks: compare by eye if in doubt"
+        elif still is None:
+            verdict = "check did not run: see the detail"
+        else:
+            verdict = "matches"
+        cell = lambda s: str(s or "").replace("|", "\\|").replace("\n", " ")[:220]
+        rows.append(f"| {pid} | {main} | {c.get('mode', '')} | {cell(c.get('detail'))} | {cell(main_res)} | {verdict} |")
+    md = ("## Same-issue pages (sameAs, AUTORECORDER §2a)\n\nNot filmed: the main page's video covers them. "
+          "Each got a quick check today (doc-shaped: its evidence text on the live doc; else one probe run).\n\n")
+    if splits:
+        md += "\n".join(splits) + "\n\n"
+    md += "| Page | Main page | Check | Result | Main page today | Verdict |\n|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n"
+    return md
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, default=Path("."))
@@ -277,6 +319,9 @@ def main():
 
     md = [f"# {a.title} daily run\n"]
     md.append("## Recording\n\n" + record_md(videos))
+    sa = same_as_md(videos)
+    if sa:
+        md.append(sa)
     if a.drift and a.drift.exists():
         md.append(a.drift.read_text(encoding="utf-8"))
     else:

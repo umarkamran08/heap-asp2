@@ -81,6 +81,8 @@ the recorded page is created, which is when Playwright starts the video.
 | `failure` | The take failed; the error terminal (failure evidence) follows (`detail` = error, ≤ 160 chars). v2 finding flow: only the error log follows (never an end-of-take terminal) |
 | `build-error` | (v2 shape `build` only, AUTORECORDER §2c) the compile/build error is on screen (overlay or terminal); voiced, `detail` = the error |
 | `server-error` | (v2 finding flow only, AUTORECORDER §2c) a server printed an error this take: its terminal opens after `result` and before Notepad (`detail` = the take's error). Voiced; distinct from `terminal`, which is the dev-server boot replay or a `doc-terminal` command |
+| `also` | (v2, combined failure video, AUTORECORDER §2a) one per covered `sameAs` page (`also`, `also#2` ...): its doc opens after the main page's own result; `detail` = `<page id>: <label>`. Voiced on the first (a line per later page is optional) |
+| `also-end` | the `also` segment ended (unvoiced); `also` → `also-end` is a v2 wait window (not silence to fill) |
 | `end` | Last mark, just before the page closes |
 
 Consumers should treat unknown labels as opaque rather than reject them.

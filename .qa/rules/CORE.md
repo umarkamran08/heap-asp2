@@ -53,6 +53,7 @@ Every explained error costs the owner work (explaining it, keeping it known ever
 - **Team ✅ but ours is a level-1 blocker** → a *new big bug*: confirm it with the probe (several runs), record the full clip, and call it out in the summary to the owner.
 - **Team ⚠️/❌ but ours works** → ✅ ("now working").
 - `⚠️` only where the team used ⚠️ for the same problem.
+- **Same reason, one video** (owner, 2026-12-09): pages that fail for exactly the same reason (same findings, same status, same visible failure) share the main page's video; the others get `sameAs` and point to it. Conservative: anything unique keeps its own video. AUTORECORDER §2a.
 - Anything that needs guesswork to fix stays level 1, even if a harness workaround exists.
 - When unsure between levels 1 and 3, ask: would a reader following the page get stuck? Yes → 1. A minute of fixing → 3.
 

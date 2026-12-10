@@ -435,6 +435,17 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
         for ts in sents:
             tr = next((r for r in results if r >= ts), total if total is not None else ts)
             windows.append((ts, tr + LEAD))
+    # A combined failure video's `also` segment (one `also` mark per covered page, AUTORECORDER §2a) gives
+    # nested windows to the same `also-end`: merge them, so no stretch of time is subtracted twice.
+    merged = []
+    for w0, w1 in sorted(windows):
+        if merged and w0 <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], w1))
+        else:
+            merged.append((w0, w1))
+    windows = merged
+    if any(m["label"] == "also" for m in marks) and "also" not in labels:
+        issues.append("the take showed covered pages (also marks) but the script has no 'also' line naming them")
     def outside(a, b):
         cut = sum(max(0.0, min(b, w1) - max(a, w0)) for w0, w1 in windows)
         return max(0.0, (b - a) - cut)
