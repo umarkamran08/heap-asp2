@@ -1,4 +1,5 @@
 import { type PageRecordConfig } from './types';
+import { PROJECT } from '../config/project.config';
 
 /**
  * Compiles every demo route the run is about to film, before the camera rolls.
@@ -22,6 +23,15 @@ export async function prewarmDemoRoutes(
   // simply absent and every page qualifies.
   const bootsItself = (p: PageRecordConfig): boolean => Boolean((p as { devServer?: unknown }).devServer);
   const urls = [...new Set(pages.filter((p) => !bootsItself(p) && p.demoUrl).map((p) => p.demoUrl))];
+  // Look B (core/look.ts): also build the agent endpoint off camera (PROJECT.runtimeWarmPath, the one
+  // waitForPageReady warms), so it never compiles inside the take after the `demo` line (rollout
+  // 2026-12-10: 12.4 s). Only when the run has a look-B page; the answer (405 etc.) is irrelevant.
+  const warmPath = (PROJECT as { runtimeWarmPath?: string }).runtimeWarmPath;
+  if (warmPath && pages.some((p) => p.look === 'b' && !bootsItself(p))) {
+    try {
+      urls.push(new URL(warmPath, PROJECT.frontendUrl).toString());
+    } catch {}
+  }
   if (urls.length === 0) return;
 
   log(`\n🔥 Pre-warming ${urls.length} demo route(s) so no take opens on a cold compile...`);
@@ -32,7 +42,8 @@ export async function prewarmDemoRoutes(
         const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
         // Read the body so the dev server finishes rendering, not just the headers.
         await res.text().catch(() => {});
-        return res.ok ? 'ok' : `HTTP ${res.status}`;
+        // The agent endpoint answers a GET with 405/404: it is built all the same.
+        return res.ok || (warmPath && url.endsWith(warmPath) && res.status < 500) ? 'ok' : `HTTP ${res.status}`;
       } catch {
         return 'no answer';
       }

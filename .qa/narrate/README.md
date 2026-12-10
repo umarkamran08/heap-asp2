@@ -11,7 +11,7 @@ Needs Python 3.9+, `requests` + `ormsgpack` (only for `tts`), `ffmpeg`/`ffprobe`
 
 | Command | Where | Needs |
 |---|---|---|
-| `fit` | CI + local | nothing secret. Uses saved audio when the cache key resolves, else estimates (words / 2.5). On a v2 take (timeline `page.findingFlow: "v2"`, AUTORECORDER §2c) it adds `voiceSync` (overlap, > 4 s silence outside `sent` → `result`, dropped non-optional line, missing required line; rules in `v2-marks.json`) and exits 1 when that fails; voiced / silent seconds and the longest silence are in it too |
+| `fit` | CI + local | nothing secret. Uses saved audio when the cache key resolves, else estimates (words / 2.5). On a v2 take (timeline `page.findingFlow: "v2"`, AUTORECORDER §2c) it adds `voiceSync` (overlap, > 4 s silence outside `sent` → `result`, dropped non-optional line, missing required line; rules in `v2-marks.json`) and exits 1 when that fails; voiced / silent seconds and the longest silence are in it too. A look-B take (`page.look: "b"`, no Notepad) uses `v2-marks.json` `looks.b` and also fails on a forbidden line or a closing `+` that does not follow `looks.b.closingPlusAfter` |
 | `mix` | CI + local | saved audio for every line (fails otherwise), ffmpeg. No key, no reference wav |
 | `voice-id` | local (once) | the reference wav; writes `narration/voice.json` for CI |
 | `tts` | **local only** | Fish key + reference wav/transcript. In CI it only succeeds when every line is already cached (no Fish call); a missing line exits with "tts runs locally only" |
@@ -38,7 +38,9 @@ byte-identical to the original `narrate.py` with the wav (both via `voice.json` 
 
 ## Inputs
 
-- **Script** `{clip, segments:[{at, text}]}`. `at` = `+` means the line follows the previous one in the same segment (0.35 s breath). Otherwise `at` is a timeline mark label: `label` = first
+- **Script** `{clip, segments:[{at, text}], mix?, speed?}`. Optional keys (absent = today's behaviour):
+  `"mix": "b"` (see `mix`) and `"speed": <0.5-2.0>` (Fish speaking rate, see `tts` and Cache).
+  Segments: `at` = `+` means the line follows the previous one in the same segment (0.35 s breath). Otherwise `at` is a timeline mark label: `label` = first
   occurrence, `label#n` = nth (1-based).
 - **Timeline** `{clip, marks:[{t, label}]}` (v1) or v2 (`schema:2`, plus `checkpoints`,
   `keyframes`, `durationS`). Only `marks` and `durationS` are read.
@@ -78,12 +80,21 @@ All take `--audio-dir D` (except `rewrite`).
   take `--page <id>` to set it; an existing `"page"` is kept.
 - **lint**: soft repetition check (VOICE §5): warns on stderr when one normalized sentence (lowercased,
   punctuation and umm/uh dropped, 3+ words) appears in more than `--max-scripts` (3) of the repo's
-  `narration/scripts/*.json`. Takes repo roots, script dirs or script files. Always exits 0.
+  `narration/scripts/*.json`. Per path given (one repo each): warns when one first-two-word opener
+  (lowercased, umm/um/uh dropped) starts more than 15% of the lines, and on every line with the standalone
+  word "ok"/"okay" (banned in new scripts); prints the line count, the top openers and both counts.
+  Takes repo roots, script dirs or script files. Always exits 0.
 - **tts**: generates only lines missing from the cache (Fish returns wav; it is encoded to
-  `<key>.mp3` and the wav is dropped). Retries on 429/5xx.
+  `<key>.mp3` and the wav is dropped). Retries on 429/5xx. A script `speed` other than 1.0 is sent as
+  `prosody.speed` (Fish range 0.5-2.0); `NARRATE_SPEED_VIA=atempo` instead generates at 1.0 and applies
+  `atempo` before caching. The line's meta then has `speed` (and `speedVia`).
 - **mix**: same output as the old `voice/narrate.py`: lines at mark + 0.6 s, voice loudnorm
   -16 LUFS, brown-noise fan + 110 Hz hum at one fixed level, H.264 CRF 20 + AAC 160k, clip length
   unchanged. Reads `.mp3` or `.wav` lines. Fails if a line has no audio (run `tts` first).
+  Script `"mix": "b"`: fan + hiss at 0.08 of that level (floor about -62 dBFS instead of -41), no hum,
+  a fixed per-line gain offset of +-1.5 dB and tempo of 1.00-1.03 (hash of the line text; never slower,
+  so a line never outlasts the saved audio that `fit`, voiceSync and the recorder time it by), the
+  `--natural` presence EQ and compressor without its echo. LEAD and the 0.35 s follow gap are unchanged.
 - **rewrite**: sends only the `overlap`/`gap` lines to Claude (via `claude -p --output-format json
   --tools ""`, prompt on stdin) with `instructions/VOICE.md` and the whole script as context, sized
   to the slot at 2.5 words/s (between 75 % and 100 % of `(slot - 1.6 s) * 2.5` words). Word counts
@@ -104,8 +115,9 @@ informational). New audio (`tts`, legacy import) is written as mp3: libmp3lame C
 To convert an existing wav cache: encode each `<key>.wav` the same way, re-measure `duration` and
 set `file` in `<key>.json`, then delete the wav (done for the four QA repos 2026-11-07: 127 MB of
 wav -> 35 MB of mp3).
-`key = sha256(text + model + sha256(reference wav))[:32]`, so changing a line's text, the model or the
-reference voice regenerates only that line.
+`key = sha256(text + model + sha256(reference wav))[:32]`, plus `" speed=<s>"` only when the script's
+`speed` is not 1.0 (every 1.0 line keeps its key), so changing a line's text, the model, the reference
+voice or the speed regenerates only that line. Legacy audio is used for speed 1.0 only.
 
 Audio dir: `--audio-dir`, else `NARRATE_AUDIO_DIR`, else `<workspace>/voice-private/audio` locally, else
 `./narrate-audio`.

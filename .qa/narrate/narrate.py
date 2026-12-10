@@ -192,20 +192,28 @@ def load_timeline(p):
     return tl, marks
 
 BG_LEVEL = 0.6     # background (room tone + mic hiss) level relative to the original mix
+MIX_B_BG = 0.08    # script `"mix": "b"`: room tone + hiss at this share of the BG_LEVEL result (no hum)
 FOLLOW_GAP = 0.35  # seconds of breath between a '+' line and the line before it
 
-def line_starts(segs, marks, durs, drop_missing=False):
+def line_starts(segs, marks, durs, drop_missing=False, reattach=False):
     """Slot start per line. 'at': '+' = the line follows the previous one in the same segment
     (starts FOLLOW_GAP after the previous line's voice ends); anything else is a mark (see resolve).
     drop_missing (owner, 2026-11-25): a line whose mark is not in this take (e.g. `added#2` when the
     take selected one added block) gets None instead of an error, and so do the '+' lines chained to
-    it: it is dropped, never played over another segment."""
+    it: it is dropped, never played over another segment.
+    reattach (look-B takes only, `page.look: "b"`): a '+' whose previous line was dropped follows the last
+    line that is present instead (FOLLOW_GAP after its voice ends), so the closing '+' after an optional
+    `server-error` line still plays after `result` when the take has no server-error. Same rule as core/voice.ts."""
     out = []
     keys = number_repeats(segs)
     for i, s in enumerate(segs):
         if s["at"] == "+":
             if not out:
                 raise KeyError("first line can't be '+' (it has no previous line)")
+            if out[-1] is None and reattach:
+                j = next((j for j in range(i - 1, -1, -1) if out[j] is not None), None)
+                out.append(None if j is None else out[j] + durs[j] + FOLLOW_GAP)
+                continue
             out.append(None if out[-1] is None else out[-1] + durs[i - 1] + FOLLOW_GAP)
         else:
             try:
@@ -256,24 +264,34 @@ def find_clip(clip_name, timeline_p):
 
 # ---------------------------------------------------------------- cache
 
-def cache_key(text):
-    return hashlib.sha256((text + "\0" + MODEL + "\0" + ref_sha()).encode("utf8")).hexdigest()[:32]
+def script_speed(script):
+    """Script key `speed` (speaking rate asked of Fish, e.g. 0.9); 1.0 when absent."""
+    try:
+        return float((script or {}).get("speed") or 1.0)
+    except (TypeError, ValueError):
+        return 1.0
+
+def cache_key(text, speed=1.0):
+    """The speed is part of the key only when it is not 1.0, so every existing line keeps its key."""
+    extra = "" if float(speed) == 1.0 else f"\0speed={float(speed):g}"
+    return hashlib.sha256((text + "\0" + MODEL + "\0" + ref_sha() + extra).encode("utf8")).hexdigest()[:32]
 
 def legacy_key(text):
     # voice/narrate.py: sha1(text)[:16].wav (model s2.1-pro-free, reference-20s.wav were fixed there)
     return hashlib.sha1(text.encode()).hexdigest()[:16]
 
-def cached_audio(text, audio_dir, meta=None, import_legacy=True, copy=True):
+def cached_audio(text, audio_dir, meta=None, import_legacy=True, copy=True, speed=1.0):
     """Return (path, source) where source is 'cache' | 'legacy' | None.
-    Legacy hits are imported once (encoded to <key>.mp3); copy=False just returns the legacy path."""
+    Legacy hits are imported once (encoded to <key>.mp3); copy=False just returns the legacy path.
+    speed: the script's `speed` (legacy audio is 1.0 only)."""
     if not ref_sha():
         return None, None
-    k = cache_key(text)
+    k = cache_key(text, speed)
     for ext in AUDIO_EXTS:
         p = os.path.join(audio_dir, k + ext)
         if os.path.exists(p):
             return p, "cache"
-    if import_legacy and MODEL == "s2.1-pro-free":
+    if import_legacy and MODEL == "s2.1-pro-free" and float(speed) == 1.0:
         ld = legacy_cache_dir()
         if ld:
             old = os.path.join(ld, legacy_key(text) + ".wav")
@@ -292,15 +310,22 @@ def write_meta(audio_dir, k, text, path, meta=None, **extra):
     m.update(meta or {}); m.update(extra)
     save_json(os.path.join(audio_dir, k + ".json"), m)
 
-def fish_tts(text, out_path):
+# Script `speed` != 1.0: asked of Fish as `prosody.speed` (TTS request field, with `volume` in dB), or with
+# NARRATE_SPEED_VIA=atempo generated at 1.0 and slowed/sped locally (atempo, pitch kept) before caching.
+SPEED_VIA = os.environ.get("NARRATE_SPEED_VIA", "fish")
+
+def fish_tts(text, out_path, speed=1.0):
     import requests, ormsgpack  # only needed when generating
     wav, txt = ref_paths()
     if not (wav and os.path.exists(wav) and txt and os.path.exists(txt)):
         sys.exit("error: reference voice missing (set VOICE_REF_WAV and VOICE_REF_TXT)")
-    body = ormsgpack.packb({"text": text,
-                            "references": [{"audio": open(wav, "rb").read(),
-                                            "text": open(txt, encoding="utf8").read().strip()}],
-                            "format": "wav", "normalize": True, "latency": "normal"})
+    req = {"text": text,
+           "references": [{"audio": open(wav, "rb").read(),
+                           "text": open(txt, encoding="utf8").read().strip()}],
+           "format": "wav", "normalize": True, "latency": "normal"}
+    if float(speed) != 1.0 and SPEED_VIA == "fish":
+        req["prosody"] = {"speed": float(speed), "volume": 0}
+    body = ormsgpack.packb(req)
     headers = {"Authorization": f"Bearer {fish_key()}", "Content-Type": "application/msgpack", "model": MODEL}
     for attempt in range(6):
         r = requests.post(FISH_URL, data=body, headers=headers, timeout=300)
@@ -311,9 +336,19 @@ def fish_tts(text, out_path):
         tmp = out_path + ".part"
         with open(tmp, "wb") as f:
             f.write(r.content)
-        os.replace(tmp, out_path)
+        if float(speed) != 1.0 and SPEED_VIA == "atempo":
+            apply_atempo(tmp, out_path, speed)
+            os.remove(tmp)
+        else:
+            os.replace(tmp, out_path)
         return
     raise RuntimeError("Fish Audio kept rate-limiting / failing")
+
+
+def apply_atempo(src, dst, speed):
+    """dst = src at `speed` (atempo, pitch kept), same sample rate, 16-bit wav."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "wav", "-i", src, "-filter:a", f"atempo={float(speed):g}",
+                    "-c:a", "pcm_s16le", "-f", "wav", dst], check=True)
 
 
 # ---------------------------------------------------------------- fit
@@ -330,12 +365,12 @@ def compute_fit(script_p, timeline_p, audio_dir, clip_p=None, max_overlap=MAX_OV
     segs = script["segments"]
     durs, hows = [], []
     for seg in segs:
-        path, src = cached_audio(seg["text"], audio_dir, copy=False)  # fit never writes audio
+        path, src = cached_audio(seg["text"], audio_dir, copy=False, speed=script_speed(script))  # fit never writes audio
         if path:
             durs.append(probe_dur(path)); hows.append("legacy" if src == "legacy" else "audio")
         else:
             durs.append(words(seg["text"]) / WPS); hows.append("estimate")
-    starts = line_starts(segs, marks, durs, drop_missing=True)
+    starts = line_starts(segs, marks, durs, drop_missing=True, reattach=(tl.get("page") or {}).get("look") == "b")
     rows = []
     for i, (seg, t) in enumerate(zip(segs, starts)):
         d, how = durs[i], hows[i]
@@ -368,7 +403,7 @@ def compute_fit(script_p, timeline_p, audio_dir, clip_p=None, max_overlap=MAX_OV
     if ((tl.get("page") or {}).get("findingFlow")) == "v2":
         pg = tl.get("page") or {}
         out["voiceSync"] = v2_voice_sync(segs, starts, durs, marks, total, checkpoints=tl.get("checkpoints") or [],
-                                         shape=pg.get("shape") or "full", level=pg.get("level"))
+                                         shape=pg.get("shape") or "full", level=pg.get("level"), look=pg.get("look"))
     return out
 
 
@@ -382,21 +417,36 @@ def load_v2_spec():
 def _base(at):
     return at.partition("#")[0]
 
-def v2_spec_for(spec, shape):
-    """The v2 spec for a page shape: v2-marks.json `shapes.<shape>` over the top-level (full) keys."""
+def v2_spec_for(spec, shape, look=None):
+    """The v2 spec for a page shape: v2-marks.json `shapes.<shape>` over the top-level (full) keys; for a
+    page with a look (`page.look`, e.g. "b": no Notepad), then `looks.<look>` and `looks.<look>.shapes.<shape>`."""
     spec = dict(spec or {})
+    looks = spec.pop("looks", None) or {}
     over = (spec.pop("shapes", None) or {}).get(shape or "full") or {}
     spec.update(over)
+    lk = dict(looks.get(look) or {}) if look else {}
+    if lk:
+        lk.pop("about", None)
+        lover = (lk.pop("shapes", None) or {}).get(shape or "full") or {}
+        spec.update(lk)
+        spec.update(lover)
     return spec
 
-def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), shape="full", level=None):
+def _closing_ok(label, want):
+    """closingPlusAfter values are a label or a list of accepted labels."""
+    return label in (want if isinstance(want, list) else [want])
+
+def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), shape="full", level=None, look=None):
     """Voice-sync verdict for a v2 take (owner, 2026-12-07): fails on (1) a dropped line whose mark is not
     optional (v2-marks.json `optional`: `waiting` on a quick reply, `server-error` with clean server logs),
     (2) a required line missing from the script, (3) two placed lines overlapping, (4) more than maxGapS of
     silence between lines (or after the last one) outside the agent wait (`sent` -> `result`), (5) a failed
     `evidence` checkpoint (the evidence line played with nothing selected).
-    Also reports voiced / silent seconds and the longest silence."""
-    spec = v2_spec_for(spec or load_v2_spec() or {}, shape)
+    Also reports voiced / silent seconds and the longest silence.
+    A page with a look that v2-marks.json `looks` lists (e.g. "b", no Notepad) also fails on (6) a forbidden
+    line and (7) a closing line that is not a '+' after the look's `closingPlusAfter` label."""
+    has_look = bool(look and ((spec or load_v2_spec() or {}).get("looks") or {}).get(look))
+    spec = v2_spec_for(spec or load_v2_spec() or {}, shape, look if has_look else None)
     max_gap, max_ov = float(spec.get("maxGapS", 4.0)), float(spec.get("maxOverlapS", 0.1))
     optional = set(spec.get("optional", []))
     issues = []
@@ -418,10 +468,21 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
         if c.get("label") == "evidence" and not c.get("ok"):
             issues.append(f"evidence line played with nothing selected ({str(c.get('expect') or '')[:80]})")
     labels = {_base(sg["at"]) for sg in segs if sg["at"] != "+"}
+    if has_look:  # no Notepad on this look: a missing page.level cannot be read from the script
+        level = level if level in (1, 2) else 1
     level = level if level in (1, 2) else (1 if "notepad" in labels else 2)
     for r in (spec.get("required") or {}).get(f"level{level}", []):
         if r not in labels:
             issues.append(f"script has no '{r}' line (required on a level-{level} v2 clip)")
+    covering = any(m["label"] == "also" for m in marks) or "also" in labels
+    if has_look:
+        for f in (spec.get("forbidden") or {}).get(f"level{level}", []):
+            if f in labels and not (covering and f in (spec.get("coveringRequired") or [])):
+                issues.append(f"script has a '{f}' line (look {look}, level {level}: never marked)")
+        closing = ((spec.get("closingPlusAfterCovering") or {}).get(f"level{level}") if covering else None)             or (spec.get("closingPlusAfter") or {}).get(f"level{level}")
+        anchors = [sg["at"] for sg in segs if sg["at"] != "+"]
+        if closing and (not segs or segs[-1]["at"] != "+" or not anchors or not _closing_ok(_base(anchors[-1]), closing)):
+            issues.append(f"the closing line must be a '+' after '{closing}' (look {look}, level {level})")
     iv = sorted((t + LEAD, t + LEAD + durs[i], i) for i, t in enumerate(starts) if t is not None)
     for (s0, e0, i0), (s1, e1, i1) in zip(iv, iv[1:]):
         if e0 - s1 > max_ov:
@@ -435,8 +496,7 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
         for ts in sents:
             tr = next((r for r in results if r >= ts), total if total is not None else ts)
             windows.append((ts, tr + LEAD))
-    # A combined failure video's `also` segment (one `also` mark per covered page, AUTORECORDER §2a) gives
-    # nested windows to the same `also-end`: merge them, so no stretch of time is subtracted twice.
+    # Overlapping windows (two `sent` marks before one `result`) are merged, so no time is subtracted twice.
     merged = []
     for w0, w1 in sorted(windows):
         if merged and w0 <= merged[-1][1]:
@@ -477,7 +537,7 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
     return {"flow": "v2", "ok": not issues, "issues": issues, "level": level,
             "voicedS": round(voiced, 1), "silentS": round((total or 0.0) - voiced, 1) if total else None,
             "longestSilenceS": round(max(silent), 1) if silent else 0.0, "gaps": gaps,
-            "maxGapS": max_gap, "maxOverlapS": max_ov, "shape": shape or "full"}
+            "maxGapS": max_gap, "maxOverlapS": max_ov, "shape": shape or "full", **({"look": look} if has_look else {})}
 
 def print_fit(fit):
     print(f"\n{fit['clip']}  (clip {fit['clipDuration'] or '?'}s, ok={fit['ok']})")
@@ -531,27 +591,31 @@ def cmd_tts(a):
         sys.exit("error: reference voice missing (VOICE_REF_WAV) - needed for cache keys")
     wav, txt = ref_paths()
     if not (wav and os.path.exists(wav) and txt and os.path.exists(txt)) and any(
-            not cached_audio(s["text"], a.audio_dir, copy=False)[0] for s in script["segments"]):
+            not cached_audio(s["text"], a.audio_dir, copy=False, speed=script_speed(script))[0] for s in script["segments"]):
         sys.exit("error: lines are missing from the cache and the reference wav is not here: "
                  "tts runs locally only (VOICE.md section 1)")
     os.makedirs(a.audio_dir, exist_ok=True)
     made = reused = 0
     for seg in script["segments"]:
         meta = {"clip": script.get("clip"), "at": seg["at"]}
-        p, src = cached_audio(seg["text"], a.audio_dir, meta)
+        spd = script_speed(script)
+        if not 0.5 <= spd <= 2.0:
+            sys.exit(f"error: script speed {spd} is outside Fish's prosody range 0.5-2.0")
+        p, src = cached_audio(seg["text"], a.audio_dir, meta, speed=spd)
         if p:
             reused += 1; continue
-        k = cache_key(seg["text"])
+        k = cache_key(seg["text"], spd)
         p = os.path.join(a.audio_dir, k + ".mp3")
         wav_tmp = os.path.join(a.audio_dir, k + ".tts.wav")
         print(f"tts {seg['at']}: {seg['text'][:60]}...")
-        fish_tts(seg["text"], wav_tmp)  # Fish returns wav; the cache keeps mp3
+        fish_tts(seg["text"], wav_tmp, spd)  # Fish returns wav; the cache keeps mp3
         try:
             to_mp3(wav_tmp, p)
         finally:
             if os.path.exists(wav_tmp):
                 os.remove(wav_tmp)
-        write_meta(a.audio_dir, k, seg["text"], p, meta)
+        # `speed` only in the meta of a non-1.0 line (the recorder's core/voice.ts matches metas by it).
+        write_meta(a.audio_dir, k, seg["text"], p, meta, **({"speed": spd, "speedVia": SPEED_VIA} if spd != 1.0 else {}))
         made += 1
     print(f"tts: {made} generated, {reused} reused ({a.audio_dir})")
     return 0
@@ -637,20 +701,22 @@ def make_foley(events, total, out_wav, seed=11):
 
 def cmd_mix(a):
     script = load_json(a.script)
-    _, marks = load_timeline(a.timeline)
+    tl, marks = load_timeline(a.timeline)
+    reattach = (tl.get("page") or {}).get("look") == "b"   # look B: a '+' after a dropped line follows the last present one
     total = probe_dur(a.clip)
     # Which lines have their mark in this take (durations don't matter for that); the others are dropped.
-    present = line_starts(script["segments"], marks, [0.0] * len(script["segments"]), drop_missing=True)
+    present = line_starts(script["segments"], marks, [0.0] * len(script["segments"]), drop_missing=True, reattach=reattach)
     paths = []
     for seg, t in zip(script["segments"], present):
         if t is None:
             paths.append(None)
             continue
-        p, _ = cached_audio(seg["text"], a.audio_dir, {"clip": script.get("clip"), "at": seg["at"]})
+        p, _ = cached_audio(seg["text"], a.audio_dir, {"clip": script.get("clip"), "at": seg["at"]}, speed=script_speed(script))
         if not p:
             sys.exit(f"error: no audio for line '{seg['at']}' - run `tts` first")
         paths.append(p)
-    starts = line_starts(script["segments"], marks, [probe_dur(p) if p else 0.0 for p in paths], drop_missing=True)
+    starts = line_starts(script["segments"], marks, [probe_dur(p) if p else 0.0 for p in paths], drop_missing=True,
+                         reattach=reattach)
     # Lines whose mark is not in this take are left out (fit reports them as dropped: no mark).
     keep = [k for k, t in enumerate(starts) if t is not None]
     for k, t in enumerate(starts):
@@ -662,30 +728,48 @@ def cmd_mix(a):
     placed = [(paths[k], starts[k] + LEAD) for k in keep]
     inputs, filters = [], []
     natural = getattr(a, "natural", False)
+    # Script key `"mix": "b"`: near-silent room (fan + hiss at MIX_B_BG of today's level, no hum), a fixed
+    # per-line gain offset (+-1.5 dB), a per-line tempo of 1.00-1.03 (never slower: a line never runs
+    # longer than the saved audio that fit, voiceSync and the recorder time it by), presence EQ and
+    # compressor, no echo. LEAD and FOLLOW_GAP are unchanged.
+    mix_b = script.get("mix") == "b"
+    bg = BG_LEVEL * (MIX_B_BG if mix_b else 1.0)
+    mix_b_iv = []   # mix b: each line's [start, end] in the clip (for the room-tone match)
     for k, (audio, start) in enumerate(placed):
         inputs += ["-i", audio]
         ms = int(start * 1000)
         # --natural: each line a touch faster or slower (deterministic per text, +-3%), like a
         # person who doesn't speak every sentence at the same pace.
         tempo = ""
-        if natural:
-            h = int(hashlib.sha256(texts[k].encode("utf8")).hexdigest()[:8], 16)
+        h = int(hashlib.sha256(texts[k].encode("utf8")).hexdigest()[:8], 16)
+        if mix_b:
+            tp = 1.0 + (h % 31) / 1000
+            tempo = f",atempo={tp:.3f}"
+            g = int(hashlib.sha256(("gain\0" + texts[k]).encode("utf8")).hexdigest()[:8], 16)
+            tempo += f",volume={-1.5 + (g % 31) / 10:.1f}dB"
+            mix_b_iv.append((start, start + probe_dur(audio) / float(f"{tp:.3f}")))
+        elif natural:
             tempo = f",atempo={0.97 + (h % 61) / 1000:.3f}"
         filters.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=mono{tempo},adelay={ms}|{ms}[v{k}]")
     n = len(placed)
+    if mix_b:
+        return mix_b_finish(a, inputs, filters, n, total, mix_b_iv)
     # Room tone: brown noise + faint 110 Hz hum at one fixed level, no fades/ducking (VOICE.md section 3).
     # BG_LEVEL scales the room tone and the mic hiss together (owner, 2026-12-02: 0.6).
     filters.append(f"anoisesrc=color=brown:amplitude=0.07:duration={total:.2f}:sample_rate=48000:seed=7,"
-                   f"highpass=f=60,lowpass=f=1000,volume={0.9 * BG_LEVEL:.3f}[fan]")
-    filters.append(f"sine=frequency=110:duration={total:.2f}:sample_rate=48000,volume={0.012 * BG_LEVEL:.4f}[hum]")
+                   f"highpass=f=60,lowpass=f=1000,volume={0.9 * bg:.3f}[fan]")
+    filters.append(f"sine=frequency=110:duration={total:.2f}:sample_rate=48000,volume={0.0 if mix_b else 0.012 * BG_LEVEL:.4f}[hum]")
     # Mic floor (owner, 2026-11-23): an always-on headset-mic hiss across the whole clip, so the mic
     # sounds open the entire time, not only under the voice lines. ~15 dB under the voice, steady.
     filters.append(f"anoisesrc=color=pink:amplitude=0.16:duration={total:.2f}:sample_rate=48000:seed=3,"
-                   f"highpass=f=150,lowpass=f=6000,volume={BG_LEVEL:.2f}[hiss]")
+                   f"highpass=f=150,lowpass=f=6000,volume={bg if mix_b else BG_LEVEL:.{3 if mix_b else 2}f}[hiss]")
     filters.append("".join(f"[v{k}]" for k in range(n)) + f"amix=inputs={n}:normalize=0[voice]")
     # --natural: put the voice in the same room as the room tone: headset/laptop-mic band
     # (cut lows and the airy top), a little presence, light compression, a small-room echo.
+    # Mix b: the same band, presence and compression, without the echo.
     room = ("highpass=f=95,lowpass=f=8000,equalizer=f=2800:t=q:w=1.2:g=2,"
+            "acompressor=threshold=-22dB:ratio=3:attack=8:release=150,") if mix_b else \
+           ("highpass=f=95,lowpass=f=8000,equalizer=f=2800:t=q:w=1.2:g=2,"
             "acompressor=threshold=-22dB:ratio=3:attack=8:release=150,"
             "aecho=0.85:0.55:19|31:0.14|0.08,") if natural else ""
     filters.append(f"[voice]{room}loudnorm=I=-16:TP=-1.5[vn]")
@@ -713,6 +797,84 @@ def cmd_mix(a):
         if foley_wav and os.path.exists(foley_wav):
             os.remove(foley_wav)
     print(f"wrote {a.out} ({probe_dur(a.out):.2f}s, {n} lines, {len(ev)} click/key sounds)")
+    return 0
+
+
+# Mix b room tone (owner, 2026-12-10: one continuous floor, no step when a line starts or ends). The saved
+# lines carry the cloned reference's own noise floor (about -45 dBFS before loudnorm, ~-36 after); a room
+# tone far below it made the hiss switch on and off with the voice. So: a mild expander on each line (before
+# tempo/gain; durations unchanged) lowers its floor between words, the remaining floor is measured in the
+# voice as heard, and one steady room tone (the usual fan + hiss, no hum) runs under the whole clip at that
+# level + MIX_B_ROOM_DB, with no fades and no gating.
+MIX_B_VOICE = "highpass=f=95,lowpass=f=8000,equalizer=f=2800:t=q:w=1.2:g=2,acompressor=threshold=-22dB:ratio=3:attack=8:release=150,loudnorm=I=-16:TP=-1.5"
+MIX_B_EXPAND = "agate=threshold=-36dB:ratio=3:range=0.2:knee=4:attack=5:release=140:detection=rms"
+MIX_B_ROOM_DB = 3.5   # in a pause inside a line its residual floor adds to the room tone (~+1.5 dB over the
+                      # room tone alone), so pauses and the gaps between lines sit within 2 dB
+MIX_B_BED = ("anoisesrc=color=brown:amplitude=0.07:duration={d:.2f}:sample_rate=48000:seed=7,highpass=f=60,lowpass=f=1000,volume=0.9[fan];"
+             "anoisesrc=color=pink:amplitude=0.16:duration={d:.2f}:sample_rate=48000:seed=3,highpass=f=150,lowpass=f=6000[hiss];"
+             "[fan][hiss]amix=inputs=2:normalize=0[bed]")
+
+def _f32(args):
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", *args, "-ac", "1", "-ar", "48000", "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+def mix_b_floor(x, intervals, sr=48000):
+    """RMS of the noise floor inside the voice lines: per line, the 21 ms windows within 3 dB of its 5th
+    percentile (digital silence left out); the median over lines."""
+    import numpy as np
+    w, out = 1024, []
+    for s0, e0 in intervals:
+        seg = x[int((s0 + 0.1) * sr):int((e0 - 0.05) * sr)]
+        db = np.array([10 * np.log10(np.mean(seg[i:i + w] ** 2) + 1e-20) for i in range(0, len(seg) - w, w // 2)])
+        db = db[db > -90]
+        if len(db) >= 8:
+            lo = np.percentile(db, 5)
+            out.append(10 ** (np.mean(db[db <= lo + 3.0]) / 20))
+    return float(np.median(out)) if out else None
+
+def mix_b_finish(a, inputs, filters, n, total, intervals):
+    """Mix b output: the voice (cmd_mix's per-line chains + expander, then the voice chain) over one
+    continuous room tone matched to the voice's own floor."""
+    import numpy as np
+    out_abs = os.path.abspath(a.out)
+    os.makedirs(os.path.dirname(out_abs) or ".", exist_ok=True)
+    voice_wav, room_raw = out_abs + ".voice.wav", out_abs + ".room.f32"
+    foley_wav = None
+    try:
+        fs = [f.replace("aformat=channel_layouts=mono,", f"aformat=channel_layouts=mono,{MIX_B_EXPAND},", 1) for f in filters]
+        fs.append("".join(f"[v{k}]" for k in range(n)) + f"amix=inputs={n}:normalize=0,{MIX_B_VOICE},"
+                  f"apad,atrim=0:{total:.3f}[vn]")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fs), "-map", "[vn]",
+                        "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", voice_wav], check=True)
+        floor = mix_b_floor(_f32(["-i", voice_wav]), intervals)
+        if floor is None:
+            sys.exit("error: mix b: no quiet stretch inside the lines to measure the floor")
+        bed = _f32(["-filter_complex", MIX_B_BED.format(d=total + 0.5), "-map", "[bed]"])
+        target = floor * 10 ** (MIX_B_ROOM_DB / 20)
+        (bed * (target / max(1e-9, float(np.sqrt(np.mean(bed * bed)))))).astype("<f4").tofile(room_raw)
+        ev = input_events(a.timeline) if getattr(a, "foley", False) else []
+        fx_in, fx_f = [], ""
+        if ev:
+            foley_wav = out_abs + ".foley.wav"
+            make_foley(ev, total, foley_wav)
+            fx_in, fx_f = ["-i", foley_wav], "[3:a]aformat=sample_rates=48000:channel_layouts=mono,volume=0.8[fx];"
+        mixf = (f"{fx_f}[1:a]aformat=sample_rates=48000:channel_layouts=mono[vn];"
+                "[2:a]aformat=sample_rates=48000:channel_layouts=mono[room];"
+                f"[vn][room]{'[fx]' if ev else ''}amix=inputs={3 if ev else 2}:normalize=0,aresample=48000,"
+                "aformat=sample_rates=48000:channel_layouts=stereo[aout]")
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", a.clip, "-i", voice_wav, "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", room_raw,
+               *fx_in, "-filter_complex", mixf, "-map", "0:v", "-map", "[aout]",
+               *(["-c:v", "copy"] if video_codec(a.clip) == "h264" else MIX_X264),
+               "-movflags", "+faststart", "-c:a", "aac", "-b:a", "160k", "-t", f"{total:.2f}", a.out]
+        subprocess.run(cmd, check=True)
+    finally:
+        for f in (voice_wav, room_raw, foley_wav):
+            if f and os.path.exists(f):
+                os.remove(f)
+    print(f"wrote {a.out} ({probe_dur(a.out):.2f}s, {n} lines, mix b: room tone {20 * math.log10(target):.1f} dBFS, "
+          f"lines' floor {20 * math.log10(floor):.1f} dBFS)")
     return 0
 
 
@@ -932,21 +1094,60 @@ def lint_scripts(paths, max_scripts=LINT_MAX_SCRIPTS):
                 seen.setdefault(sent, set()).add(name)
     return sorted(((k, sorted(v)) for k, v in seen.items() if len(v) > max_scripts), key=lambda kv: -len(kv[1]))
 
+LINT_OPENER_SHARE = 0.15   # one two-word opener on more than this share of a repo's lines reads as a template
+LINT_FILLERS = {"umm", "um", "uh"}
+BANNED_WORD_RE = re.compile(r"(?<![\w'-])(ok|okay)(?![\w'-])", re.I)   # banned in new scripts (owner)
+
+def lint_openers(paths):
+    """Per repo (the paths given together): (lines, Counter of first-two-word openers, [(script, at, text)]
+    lines with the standalone word ok/okay). Openers are lowercased, umm/um/uh dropped."""
+    from collections import Counter
+    lines, openers, banned = 0, Counter(), []
+    for sp in paths:
+        s = load_json(sp)
+        if not isinstance(s, dict) or "segments" not in s:
+            continue
+        for seg in s["segments"]:
+            text = seg.get("text", "")
+            ws = [w for w in re.findall(r"[a-z0-9']+", text.lower()) if w not in LINT_FILLERS]
+            if not ws:
+                continue
+            lines += 1
+            openers[" ".join(ws[:2])] += 1
+            if BANNED_WORD_RE.search(text):
+                banned.append((os.path.basename(sp), seg.get("at"), text))
+    return lines, openers, banned
+
 def cmd_lint(a):
     """Soft repetition check over narration/scripts/*.json: warns, never fails (exit 0)."""
-    paths = []
+    paths, groups = [], []
     for r in a.paths:
         d = os.path.join(r, "narration", "scripts") if os.path.isdir(os.path.join(r, "narration", "scripts")) else r
         if os.path.isdir(d):
-            paths += [p for p in sorted(glob.glob(os.path.join(d, "*.json"))) if not p.endswith((".fit.json", ".rewritten.json"))]
+            g = [p for p in sorted(glob.glob(os.path.join(d, "*.json"))) if not p.endswith((".fit.json", ".rewritten.json"))]
         else:
-            paths.append(d)
+            g = [d]
+        paths += g
+        groups.append((r, g))
     hits = lint_scripts(paths, a.max_scripts)
     for sent, names in hits:
         print(f"warning: in {len(names)} scripts: \"{sent}\"", file=sys.stderr)
         for n in names:
             print(f"  {n}", file=sys.stderr)
     print(f"lint: {len(paths)} scripts, {len(hits)} repeated sentence(s) (more than {a.max_scripts} scripts)")
+    # Openers and banned words, per repo (each path given is one repo / dir / file set).
+    for r, g in groups:
+        n, openers, banned = lint_openers(g)
+        if not n:
+            continue
+        over = [(o, c) for o, c in openers.most_common() if c > LINT_OPENER_SHARE * n]
+        for o, c in over:
+            print(f"warning: {r}: \"{o} ...\" opens {c} of {n} lines ({100 * c / n:.0f}%, limit {LINT_OPENER_SHARE:.0%})",
+                  file=sys.stderr)
+        for name, at, text in banned:
+            print(f"warning: {r}: {name} '{at}' says ok/okay (banned in new scripts): {text[:120]}", file=sys.stderr)
+        top = ", ".join(f"\"{o}\" {c}" for o, c in openers.most_common(3))
+        print(f"lint: {r}: {n} lines, top openers {top}; {len(over)} over {LINT_OPENER_SHARE:.0%}, {len(banned)} line(s) with ok/okay")
     return 0
 
 
@@ -959,7 +1160,7 @@ def cmd_import(a):
         s = load_json(sp)
         for seg in s["segments"]:
             n += 1
-            p, src = cached_audio(seg["text"], a.audio_dir, {"clip": s.get("clip"), "at": seg["at"]})
+            p, src = cached_audio(seg["text"], a.audio_dir, {"clip": s.get("clip"), "at": seg["at"]}, speed=script_speed(s))
             hit += bool(p)
     print(f"import-cache: {hit}/{n} lines now in {a.audio_dir}")
     return 0
@@ -1031,7 +1232,7 @@ def main(argv=None):
     p = sub.add_parser("tag-pages"); p.add_argument("repo", help="repo root with assignment.json")
     p.set_defaults(fn=cmd_tag_pages)
 
-    p = sub.add_parser("lint", help="warn when a sentence repeats across many scripts (never fails)")
+    p = sub.add_parser("lint", help="warn on sentences repeated across scripts, overused openers, ok/okay (never fails)")
     p.add_argument("paths", nargs="+", help="repo roots, narration/scripts dirs or script files")
     p.add_argument("--max-scripts", type=int, default=LINT_MAX_SCRIPTS)
     p.set_defaults(fn=cmd_lint)

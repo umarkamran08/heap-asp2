@@ -1,0 +1,18 @@
+Icons used by the look-B taskbar and browser frame (core/overlays/look-b.ts, browser-frame.ts).
+
+chrome.svg, vscode.svg, edge.svg
+  From the svg-logos project (github.com/gilbarbara/logos), via the npm package
+  @iconify-json/logos 1.2.21, licence CC0-1.0 (public domain dedication). chrome and edge unmodified;
+  vscode without its white sheen layer.
+windows11.svg
+  Based on devicon 2.18.0 (npm package `devicon`), MIT licence (devicon-LICENSE.txt); redrawn with a
+  gradient fill.
+vlc.svg, explorer.svg, terminal.svg
+  Drawn for this recorder (no source artwork copied).
+copilotkit-favicon.png
+  The docs site's own favicon (docs.copilotkit.ai/favicon.ico, 48 px). CopilotKit's mark, shown
+  as the docs tab's favicon and the one bookmark, as a visitor's browser would.
+next-favicon.ico
+  The favicon of create-next-app (vercel/next.js), MIT licence.
+The product names and logos are trademarks of their owners; they appear here only as the desktop
+shown in a screen recording would show them.

@@ -122,7 +122,7 @@ actions; off in probe mode), the `server-error` mark name, the v2 timings and th
 | RN tap | `voiceGate('click')` before the `click` mark (optional `click` line) | repo `android.actions.ts` `tapNode` |
 | Shape `doc` | `recordShapedTake` with the v2 evidence travel, no fixed look after it; Notepad on level 1 | `engine.ts` |
 | Shape `build` | full path; the page action breaks the build and calls `showBuildError(page, detail)` (voiced `build-error`, held for its line) | `finding-flow.ts`; reference heap-asp3 `clf-headless-ui` |
-| Also (combined video) | a main page whose video covers `sameAs` pages (AUTORECORDER §2a): after its own result each covered page's doc opens, one `also` mark per page (`voiceGate` first), a look at the title, `travelTo` its first evidence text and `dragSelect` it (else its first code block), held for that page's own `also#n` line (min 4 s a page; pages without a line share the voice still playing); then `also-end`. Runs from `beforeNotepad` (level 1, after the terminal), from the engine right after the page action (level 2) or after the evidence (shape `doc`); the demo's console capture stops first. The level-2 tail cut waits for `also-end` | `engine.ts` `showAlsoPages`, `finding-flow.ts` `armAlso` / `runAlso` |
+| Also (combined video) | a main page whose video covers `sameAs` pages (AUTORECORDER §2a): in the doc step, after its own evidence (level 2 too), per covered page: `voiceGate` + `also` mark, a visible click on its docs sidebar link (folders opened; `clickTab` on the same URL; URL fallback + failed `also-nav` checkpoint), its evidence text drag-selected and held for its line; `also-end` after the last | `also-pages.ts`, `engine.ts` |
 | sameAs page | not filmed: `recordPage` runs `sameAsCheck` instead (doc-shaped: evidence texts on the live doc; else one `probePage` run in fast mode) and writes `videos/same-as/<id>.json`; `QA_FILM_SAME_AS=1` films it anyway | `engine.ts` `sameAsCheck`, `findings.ts` `SAME_AS` / `COVERS`, `tools/ci_post.py` |
 
 Checks: `narrate/v2-marks.json` (plan job: `tools/evidence_check.mjs`; take:
@@ -143,3 +143,19 @@ Where the engine gets the list (first match wins):
 Repos that switch over must stop calling `showDocEvidence` after the demo (keep only the Notepad
 part of `showFinding`), or the text is highlighted twice. IDE tabs: `addedText` on an
 `IdeTabConfig` = exact text of a line the tester added because the doc did not give it.
+
+## Look B (opt-in desktop style, owner 2026-12-10)
+
+`PageDefinition.look: 'b'` (not on shape `doc-terminal`). Flag per take: `core/look.ts` (`setLook` in
+`recordPage`, `isLookB()`; off in probes and CLI flows). Unset = every byte as before (the default
+overlay init script and IDE HTML are unchanged; look B adds a second init script and IDE pieces).
+
+| Item | Look B | Where |
+|---|---|---|
+| Browser frame | 88 px tab strip + toolbar over doc / demo / dead-link / also pages (shadow root on `<html>`); active tab and URL follow the real `document.title` / `location`; demo = the "localhost:<port>" tab. The page is laid out in the band under it with `body { zoom: 944/1080; transform }` from an adopted stylesheet (a `100vh` app stays whole; getBoundingClientRect, elementFromPoint and the mouse stay in viewport px). Root scrollbar hidden there. IDE and terminal windows: no frame | `overlays/look-b.ts`, `overlays/browser-frame.ts` |
+| Tabs | the also segment clicks the docs tab (from the demo) or the browser tile (from a terminal); a demo opened from a browser page clicks the localhost tab (`clickFrameTab`) | `engine.ts` |
+| Taskbar | same element and tile ids (chrome, vscode, terminal, notepad), solid style, weather / avatar / background tab titles from a hash of the page id, clock = UTC+5 in the overlay only | `overlays/look-b.ts` |
+| VS Code | terminal panel (frontend `npm run dev` + whitelisted lines of this run's `logs/frontend*.log`, never invented), up to 6 tabs (real sibling files), more of the real tree, Update pill, Go Live, extra activity icons; the versions tab is the frontend `package.json` with its `@copilotkit/*` lines drag-selected under `versions` (no such file: VERSIONS.md) | `ide/look-b.ts`, `ide/generator.ts` (`look` arg), `engine.ts` `withVersionsTab` / `lookBIde` |
+| No Notepad | `openNotepad` / `typeInNotepad` / `closeNotepad` no-ops, `notepad*` marks dropped in `mark()`; `beforeNotepad` still runs (server-error terminal, also segment; the engine also calls it after the action); level-2 style tail cut | `overlays/notepad.ts`, `timeline.ts`, `engine.ts` |
+| Cursor | no press scale-down, ~15% smaller arrow, glide x0.7, overshoot 0.5; evidence / added / versions holds: slow sweeps under the selection or small loops (idle stream); agent waits: 40-80 px moves, glances at the newest message; doc drag-select: ~40% end-to-start, ~35% widened to whole visual lines | `overlays/cursor.ts`, `overlays/hold-motion.ts`, `doc-evidence.ts` |
+

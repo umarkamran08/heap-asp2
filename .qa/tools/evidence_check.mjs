@@ -11,6 +11,7 @@
 //     -> every recorder page {id, filename, docUrl, demoMayError, docOnlyAction, evidence, shape, level} (used by gate.py)
 //        shape: the page config's `shape` (AUTORECORDER §2b; default "full"); level: 2 when the page is in KNOWN_ISSUE, else 1
 //        findingFlow: "v2" for pages on the opt-in v2 finding flow (AUTORECORDER §2c), else null
+//        look: the page config's `look` ("b": no Notepad, even on level 1; v2-marks.json `looks`), else null
 //        added: v2 pages only, the number of ADDED / addedText blocks across the page's IDE tabs
 //        covers: how many sameAs pages this page's video covers; sameAs: a covered page's main page (AUTORECORDER §2a)
 //   v2 pages: their narration script must fit the v2 marks (../narrate/v2-marks.json); a page whose
@@ -68,7 +69,7 @@ for (const f of [${files.map((f) => url("actions/" + f)).join(",")}]) {
 }
 const out = cfg.PAGES.map((p) => ({ id: p.id, filename: p.filename, docUrl: p.docUrl,
   demoMayError: !!p.demoMayError, docOnlyAction: !!p.docOnlyAction, evidence: ev[p.id] || [],
-  shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null,
+  shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null, look: p.look || null,
   added: p.findingFlow === 'v2' && (p.shape || 'full') !== 'doc' ? addedCount(p) : 0,
   covers: ((F.COVERS || {})[p.id] || []).length, sameAs: (F.SAME_AS || {})[p.id] || null }));
 fs.writeFileSync(${JSON.stringify(tmp)}, JSON.stringify(out));
@@ -156,6 +157,12 @@ function v2ScriptIssues(pages) {
     const why = [];
     // Per-shape overrides (v2-marks.json `shapes`: `doc`, `build`); `full` uses the top-level keys.
     spec = { ...top, ...((top.shapes || {})[p.shape || "full"] || {}) };
+    // Per-look overrides (v2-marks.json `looks.<look>`, then its `shapes.<shape>`), e.g. look "b": no Notepad.
+    const lk = p.look && (top.looks || {})[p.look];
+    if (lk) {
+      const { shapes: lShapes, about: _a, ...rest } = lk;
+      spec = { ...spec, ...rest, ...((lShapes || {})[p.shape || "full"] || {}) };
+    }
     const s = scripts.find((x) => x.page === p.id) || scripts.find((x) => x.clip === p.filename);
     const segs = Array.isArray(s?.segments) ? s.segments : [];
     if (!segs.length) { out[p.id] = ["no narration script for this v2 page"]; continue; }
@@ -172,17 +179,20 @@ function v2ScriptIssues(pages) {
     // without one is scrolled past unvoiced (heap-ntg1 gui-from-a2ui, 2026-12-07).
     const addedLines = labels.filter((at) => base(at) === "added").length;
     if (p.added && addedLines < p.added) why.push(`${p.added} ADDED block(s) in the IDE tabs but only ${addedLines} 'added' line(s)`);
-    for (const f of spec.forbidden[lv] || []) if (labels.some((at) => base(at) === f)) why.push(`'${f}' line on a ${lv} clip (never marked)`);
-    // A combined failure video (AUTORECORDER §2a): an `also` line naming the covered pages; on level 2 the
-    // closing `+` follows it. A page that covers nothing never shows an `also` segment.
+    for (const f of spec.forbidden[lv] || []) if (labels.some((at) => base(at) === f) && !(p.covers && (spec.coveringRequired || []).includes(f))) why.push(`'${f}' line on a ${lv} clip (never marked)`);
+    // A combined failure video (AUTORECORDER §2a): the main page's `evidence` lines, then one `also#n` line
+    // per covered page, all before `ide`. A page that covers nothing never shows an `also` segment.
     const alsoLines = labels.filter((at) => base(at) === "also");
     if (p.covers) {
       for (const r of spec.coveringRequired || ["also"]) if (!labels.some((at) => base(at) === r)) why.push(`no '${r}' line (the video covers ${p.covers} sameAs page(s))`);
       for (const at of alsoLines) if (Number(at.split("#")[1] || 1) > p.covers) why.push(`line '${at}': only ${p.covers} covered page(s)`);
+      if (alsoLines.length && alsoLines.length < p.covers) why.push(`${p.covers} covered pages but only ${alsoLines.length} 'also' line(s)`);
+      const ideAt = labels.findIndex((at) => base(at) === "ide");
+      if (ideAt >= 0 && labels.slice(ideAt).some((at) => base(at) === "also")) why.push("'also' line after 'ide' (the covered pages are shown in the doc step)");
     } else if (alsoLines.length) why.push("'also' line, but no page is sameAs this one (the take shows no covered pages)");
     const closing = (p.covers && (spec.closingPlusAfterCovering || {})[lv]) || spec.closingPlusAfter[lv];
     const lastAnchor = [...segs].reverse().find((x) => x.at !== "+")?.at;
-    if (segs[segs.length - 1].at !== "+" || base(lastAnchor || "") !== closing)
+    if (segs[segs.length - 1].at !== "+" || ![].concat(closing).includes(base(lastAnchor || "")))
       why.push(`the closing line must be a '+' after '${closing}'`);
     if (why.length) out[p.id] = why;
   }
@@ -211,7 +221,9 @@ async function main() {
     try { hs = haystacks(await get(p.docUrl.split("#")[0])); }
     catch (e) { errors.push(id); warn(`${id}: could not fetch ${p.docUrl} (${e.message}); recording anyway`); continue; }
     for (const ev of p.evidence) {
-      const ok = found(ev.text, hs);
+      let ok = found(ev.text, hs);
+      // Code inside a Demo/Code viewer tab loads on the click, so the fetched page never holds it: not checkable here.
+      if (!ok && String(ev.clickTab ?? "").includes(" > ")) { warn(`${id}: text is inside tab "${ev.clickTab}", not checked`); ok = true; }
       rows.push({ id, ok, text: ev.text });
       if (!ok) (missing[id] ||= []).push(ev.text);
     }

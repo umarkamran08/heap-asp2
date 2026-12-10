@@ -20,9 +20,8 @@ import { voiceGate, voiceHasLine, voiceHoldMs } from './voice';
  *    hold, no fixed reading pauses;
  *  - failure terminal: shown after `result` and before Notepad under a `server-error` mark, only when a
  *    server printed an error (the page action calls `beforeNotepad`); otherwise skipped.
- *  - combined failure video (AUTORECORDER §2a): a main page whose video covers `sameAs` pages shows each
- *    covered page's doc after its own result, under `also` marks (`runAlso`): from `beforeNotepad` on
- *    level 1, from the engine right after the page action on level 2, after the evidence on shape `doc`.
+ *  - combined failure video (AUTORECORDER §2a): a main page whose video covers `sameAs` pages shows them in
+ *    the doc step, after its own evidence (also on level 2), under `also` marks (core/also-pages.ts).
  */
 export type FindingFlow = 'v2';
 
@@ -38,9 +37,6 @@ export function setFindingFlow(f: FindingFlow | undefined): void {
   tailCutS = null;
   shape = 'full';
   loadErrored = false;
-  alsoFn = null;
-  alsoRan = false;
-  alsoEndAt = null;
 }
 
 let shape = 'full';
@@ -153,44 +149,6 @@ export async function beforeNotepad(page: Page): Promise<void> {
       console.warn(`   ⚠️ v2 pre-Notepad terminal failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  await runAlso(page); // a combined failure video: the covered pages come after the terminal, before the note
-}
-
-/** Timeline mark per covered page of a combined failure video (AUTORECORDER §2a), and the segment's end. */
-export const ALSO_MARK = 'also';
-export const ALSO_END_MARK = 'also-end';
-
-let alsoFn: ((page: Page) => Promise<void>) | null = null;
-let alsoRan = false;
-let alsoEndAt: number | null = null;
-
-/** Engine: what shows the covered pages in this take (null: the page covers none). */
-export function armAlso(fn: ((page: Page) => Promise<void>) | null): void {
-  alsoFn = fn;
-  alsoRan = false;
-}
-
-/**
- * Shows the covered pages (the `also` segment) once per take; later calls are no-ops. v2 only; never
- * throws. Called by `beforeNotepad` (level 1), by the engine after the page action (level 2).
- */
-export async function runAlso(page: Page): Promise<void> {
-  if (!isFlowV2() || !alsoFn || alsoRan) return;
-  alsoRan = true;
-  try {
-    await alsoFn(page);
-  } catch (e) {
-    console.warn(`   ⚠️ v2 also segment failed: ${e instanceof Error ? e.message : String(e)}`);
-  }
-}
-
-/** Engine: the `also-end` mark's timeline time, so a level-2 tail cut never drops covered pages. */
-export function setAlsoEnd(s: number | null): void {
-  alsoEndAt = s;
-}
-
-export function alsoEnd(): number | null {
-  return alsoEndAt;
 }
 
 /** Timeline mark of the v2 compile/build-error result (shape `build`, AUTORECORDER §2c). */

@@ -10,6 +10,8 @@ import { RUN_ERROR_QUIET_MS, RUN_QUIET_MS, endedSince, startRunWatch } from './r
 import { SURFACE_SELECTOR, checkpoint, logAction, mark, probeText } from './timeline';
 import { voiceGate, voiceHoldMs } from './voice';
 import { isFlowV2, v2WaitingTick } from './finding-flow';
+import { isLookB } from './look';
+import { demoHoldMotion } from './overlays/hold-motion';
 import {
   type ActionContext,
   type DemoCheck,
@@ -99,11 +101,13 @@ export async function getAssistantMessageCount(
  * line attaches here. `hold` keeps the demo on screen until that line (and its `+` lines) ended, for
  * the exits where the take goes straight on to the failure terminal.
  */
-async function markResult(hold: boolean): Promise<void> {
+async function markResult(page: Page, hold: boolean): Promise<void> {
   await voiceGate('result');
   mark('result');
   const ms = hold ? voiceHoldMs('result') : 0;
-  if (ms > 0) await sleep(ms);
+  // Look B: the hand stays on the answer (or where it should be) while the line plays.
+  if (ms > 0 && isLookB()) await demoHoldMotion(page, Date.now() + ms);
+  else if (ms > 0) await sleep(ms);
 }
 
 /**
@@ -123,7 +127,7 @@ export async function waitForAgentResponseCompletion(
   try {
     return await waitForReply(page, postWaitMs, initialMessageCount, messageSelector, opts);
   } catch (e) {
-    if (e instanceof AgentSilentError) await markResult(true);
+    if (e instanceof AgentSilentError) await markResult(page, true);
     throw e;
   }
 }
@@ -367,7 +371,7 @@ async function waitForReply(
     );
   }
 
-  await markResult(false);
+  await markResult(page, false);
 
   // Step 3: Glide cursor smoothly to the finished response message
   const assistantLocator = page.locator(messageSelector).last();
@@ -393,7 +397,8 @@ async function waitForReply(
   // v2: no fixed reading pause, only the `result` line's hold (the next segment's gate covers the rest).
   const readMs = isFlowV2() ? Math.max(800, voiceHoldMs('result')) : postWaitMs;
   console.log(`   📖 Reading completed response (pausing ${readMs / 1000}s)...`);
-  await pause(readMs, 0.2);
+  if (isLookB()) await demoHoldMotion(page, Date.now() + readMs); // look B: reading along the reply, not a still hand
+  else await pause(readMs, 0.2);
   return observed;
 }
 

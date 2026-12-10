@@ -14,6 +14,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type BrowserContext, type Locator, type Page } from 'playwright';
+import { isLookB } from './look';
 
 export const TIMELINE_SCHEMA = 2;
 
@@ -27,7 +28,7 @@ export type ProbeResult = string | null | boolean | undefined;
 
 let t0 = 0;
 let recordedAt = '';
-let pageInfo: { slug: string; docUrl?: string; shape?: string; level?: number; findingFlow?: string } | undefined;
+let pageInfo: { slug: string; docUrl?: string; shape?: string; level?: number; findingFlow?: string; look?: string } | undefined;
 let marks: Mark[] = [];
 let checkpoints: Checkpoint[] = [];
 let events: Event[] = [];
@@ -105,7 +106,7 @@ export function startTimeline(recordedPage?: Page): void {
  * Which doc page this take is for. Goes in timeline.json `page`. `extra` (AUTORECORDER §2b): a
  * doc / doc-terminal take adds its `shape` and finding `level`; full takes pass none.
  */
-export function setTimelinePage(slug: string, docUrl?: string, extra?: { shape?: string; level?: number; findingFlow?: string }): void {
+export function setTimelinePage(slug: string, docUrl?: string, extra?: { shape?: string; level?: number; findingFlow?: string; look?: string }): void {
   pageInfo = { slug, ...(docUrl ? { docUrl } : {}), ...(extra ?? {}) };
 }
 
@@ -230,6 +231,8 @@ export function keyframe(label: string, delayMs = 0): void {
 /** Record that a step starts now. Safe to call when no timeline is running. */
 export function mark(label: string, detail?: string, opts: { frame?: boolean } = {}): void {
   if (!t0) return;
+  // Look B (core/look.ts): no Notepad, so its marks are never written, even when a page action still calls mark().
+  if (isLookB() && (label === 'notepad' || label === 'notepad-closed')) return;
   const m: Mark = { t: now(), label, ...(detail ? { detail } : {}) };
   marks.push(m);
   push('mark', { label, ...(detail ? { detail } : {}) });

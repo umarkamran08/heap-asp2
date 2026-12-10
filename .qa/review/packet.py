@@ -859,8 +859,11 @@ def build_clip(clip, run_dir, repo, sections, out_dir, post_upload, run_label, d
         L.append(f"- finding #{n}: {repo['findings'].get(n, '?')[:160]}")
     for n in ((pg or {}).get("notes") or [])[:2]:
         L.append(f"- report note: {str(n)[:160]}")
+    if page.get("look") == "b":  # look B: no Notepad on camera (any level); the note is for the report only
+        L.append("- look B: no Notepad segment or tile (expected); the clip ends after the closing line, like level 2")
     if note:
-        L.append("- notepad note: " + " / ".join(x.strip() for x in note.splitlines() if x.strip())[:420])
+        L.append(("- finding note (report only, not on camera): " if page.get("look") == "b" else "- notepad note: ")
+                 + " / ".join(x.strip() for x in note.splitlines() if x.strip())[:420])
     if segs:
         L.append("## Narration")
         for s in segs:

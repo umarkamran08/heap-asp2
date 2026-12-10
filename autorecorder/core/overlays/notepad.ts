@@ -1,5 +1,6 @@
 import { type Page } from 'playwright';
 import { isFast } from '../fast';
+import { isLookB } from '../look';
 import { humanClick, humanGlide, sleep, visualClick } from './cursor';
 import { between } from './human';
 import { keystrokeDelay, type TypeRhythm } from './human';
@@ -25,7 +26,7 @@ export async function openNotepad(
   page: Page,
   fileName = 'Untitled',
 ): Promise<void> {
-  if (isFast()) return; // probe: no Notepad
+  if (isFast() || isLookB()) return; // probe: no Notepad; look B (core/look.ts): no Notepad either
   openedAt = Date.now(); // the `notepad` mark is set just before this; the voice-over starts there
   const coords = await page.evaluate(() => {
     const el = document.getElementById('win11-taskbar-notepad');
@@ -171,7 +172,7 @@ export async function typeInNotepad(
   text: string,
   opts: TypeOptions = {},
 ): Promise<void> {
-  if (isFast()) return; // probe: no Notepad
+  if (isFast() || isLookB()) return; // probe: no Notepad; look B (core/look.ts): no Notepad either
   await page.evaluate(
     (ids: { textId: string; caretId: string }) => {
       const el = document.getElementById(ids.textId);
@@ -285,7 +286,7 @@ export async function typeInNotepad(
  * finished (counted from when the window opened), then closes it.
  */
 export async function closeNotepad(page: Page, dwellMs = 2600): Promise<void> {
-  if (isFast()) return; // probe: no Notepad
+  if (isFast() || isLookB()) return; // probe: no Notepad; look B (core/look.ts): no Notepad either
   const voiceLeft = openedAt ? notepadVoiceMs() - (Date.now() - openedAt) : 0;
   await sleep(Math.max(dwellMs, voiceLeft));
   openedAt = 0;

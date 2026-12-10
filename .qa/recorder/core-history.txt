@@ -168,3 +168,19 @@ d06e31ce8961db24  finding-flow.ts
 f1e25d3368b088d8  engine.ts
 # sameAs follow-up core, b0e5615 (2026-12-10)
 700a04ae9111a86c  engine.ts
+# before look B core (2026-12-10)
+d9fdc95b140938c5  doc-evidence.ts
+c269b2e2cf316f24  engine.ts
+0136c944fa052e26  ide/generator.ts
+baf66aabb4a85631  overlays/cursor.ts
+85b24f080abbd53a  overlays/notepad.ts
+2e2f69f99fdb2c66  overlays/taskbar.ts
+12474a6997ca7d36  timeline.ts
+f3cbc543019b38f9  types.ts
+e45dcedb02bbded5  voice.ts
+4a7ef2f5aa46d80a  actions.ts
+6398552569c74596  prewarm.ts
+# before the new combined-video order (2026-12-10)
+5e792f731fba2fd1  engine.ts
+44d1ecbb2b48bbf7  finding-flow.ts
+3661b22daa92ed76  doc-evidence.ts

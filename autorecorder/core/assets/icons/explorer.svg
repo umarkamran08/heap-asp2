@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
+<linearGradient id="arFf" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#ffe08c"/><stop offset="1" stop-color="#ffc72e"/></linearGradient>
+<linearGradient id="arFbl" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#1593e2"/><stop offset="1" stop-color="#0a62b8"/></linearGradient>
+</defs>
+<path d="M2 7a2 2 0 0 1 2-2h18.5a3 3 0 0 1 2.2 1L28 10v8H2z" fill="#dc9f0a"/>
+<path d="M2 14.5h20a3 3 0 0 0 2-.8L28 10h32a2 2 0 0 1 2 2v45a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="url(#arFf)"/>
+<path d="M12 46a5 5 0 0 1 5-5h30a5 5 0 0 1 5 5v13H12z" fill="url(#arFbl)"/>
+<path d="M20 50h24" stroke="#0b478c" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

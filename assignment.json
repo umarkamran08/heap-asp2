@@ -449,7 +449,7 @@
    "child": true,
    "docPath": "generative-ui/state-rendering",
    "reachable": "sidebar",
-   "status": "N/A",
+   "status": "❌",
    "findings": [
     16
    ],
@@ -528,7 +528,7 @@
    "child": true,
    "docPath": "shared-state",
    "reachable": "sidebar",
-   "status": "N/A",
+   "status": "❌",
    "findings": [
     16
    ],
@@ -599,7 +599,7 @@
    "child": true,
    "docPath": "shared-state/streaming",
    "reachable": "sidebar",
-   "status": "N/A",
+   "status": "❌",
    "findings": [
     16
    ],
@@ -703,7 +703,7 @@
    "child": true,
    "docPath": "human-in-the-loop/useInterrupt",
    "reachable": "sidebar",
-   "status": "N/A",
+   "status": "❌",
    "findings": [
     7
    ],
@@ -728,12 +728,12 @@
    "child": true,
    "docPath": "human-in-the-loop/headless",
    "reachable": "sidebar",
-   "status": "N/A",
+   "status": "❌",
    "findings": [
     7
    ],
    "notes": [
-    "Note: no code on the page, and Agent Spec has no interrupts."
+    "Note: not available, the page has no code for Agent Spec (it has no interrupts)."
    ],
    "block": null,
    "links": [],
@@ -782,11 +782,7 @@
     "evidence": [
      {
       "text": "If your runtime can pause an agent run, model the approval as an interrupt.",
-      "caption": "Agent Spec agents have no interrupts (HITL Overview); FINDINGS.md #8"
-     },
-     {
-      "text": "your Vue component renders the card, and the tool result tells the agent whether it can continue",
-      "caption": "The tool-call path needs a ClientTool in an Agent Spec agent; the page shows no agent at all (FINDINGS.md #8)"
+      "caption": "No Agent Spec agent for the approval on the page"
      }
     ],
     "note": [
@@ -923,7 +919,7 @@
    "child": true,
    "docPath": "multi-agent/subagents",
    "reachable": "sidebar",
-   "status": "N/A",
+   "status": "❌",
    "findings": [
     16
    ],

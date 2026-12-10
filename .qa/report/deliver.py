@@ -12,11 +12,16 @@ Usage:
 - Only clips that still need upload (no Loom URL) are copied, unless --all. The manifest lists every clip.
 - --only-approved: only pages whose review.verdict is "approved"; any paths given are added to the assignments.
 - Dry run by default (prints the plan, writes nothing except --manifest-out). --apply copies and writes manifest.json.
+- Speed (speed.py): a ❌/⚠️ clip of a look-B page (its timeline's `page.look` is "b"; the timeline is looked up
+  next to the source, in its run's videos/, or in a --from dir or its videos/) is delivered sped up (speed.SPEED,
+  1.2x) under the same file name; its manifest entry gets `"speed": 1.2`. No timeline found: delivered at 1x, and
+  the listing says so. A source that already carries the speed marker is copied as is (never sped twice).
 """
 import argparse, glob, hashlib, json, os, shutil, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import WS, HERE, load, iter_links
+import speed as speedmod
 
 
 def sha256(path):
@@ -47,6 +52,36 @@ def find(clip, dirs, narrated=False):
     if narrated:
         hits = [p for p in hits if p.endswith('.narrated.mp4') or has_audio(p)]
     return hits
+
+
+def find_timeline(clip, src, dirs):
+    """<clip>.timeline.json next to the source, in the run's videos/ (source under narration/), or in a --from dir."""
+    sd = os.path.dirname(src)
+    cands = [sd, os.path.join(sd, 'videos'), os.path.join(os.path.dirname(sd), 'videos')]
+    cands += [x for d in dirs for x in (d, os.path.join(d, 'videos'))]
+    for d in cands:
+        p = os.path.join(d, clip + '.timeline.json')
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def speed_plan(e, clip, src, dirs):
+    """Sets e['speed'] (look-B ❌/⚠️ clips) or e['speedNote'] (why it stays 1x)."""
+    tl = find_timeline(clip, src, dirs)
+    if not tl:
+        e['speedNote'] = 'no timeline found: delivered at 1x'
+        return
+    try:
+        look = ((load(tl).get('page') or {}).get('look'))
+    except Exception as ex:
+        e['speedNote'] = f'timeline unreadable ({type(ex).__name__}): delivered at 1x'
+        return
+    if look != 'b':
+        return
+    e['speed'] = speedmod.SPEED
+    if speedmod.is_sped(src):
+        e['speedNote'] = 'source already sped up: copied as is'
 
 
 def main():
@@ -82,6 +117,8 @@ def main():
                  'needs_upload': not l.get('loom'), 'loom': l.get('loom'),
                  'alternatives': [os.path.relpath(h, WS).replace('\\', '/') for h in hits[1:]]}
             e['copy'] = bool(src) and (e['needs_upload'] or args.all)
+            if src and p.get('status') in ('❌', '⚠️') and src.endswith('.mp4'):
+                speed_plan(e, clip, src, args.dirs)
             entries.append(e)
 
     manifest = {'date': args.date, 'dest': os.path.relpath(dest, WS).replace('\\', '/'), 'from': args.dirs,
@@ -89,7 +126,9 @@ def main():
     print(f"{'APPLY' if args.apply else 'DRY RUN'} -> {manifest['dest']}")
     for e in entries:
         tag = 'COPY' if e['copy'] else ('MISSING' if not e['source'] else 'skip (on Loom)')
-        print(f"  {tag:15} {e['clip'] or '(no clip: ' + e['page'] + ')'}  <- {e['source']}")
+        sp = f"  [{e['speed']}x]" if e.get('speed') else ''
+        print(f"  {tag:15} {e['clip'] or '(no clip: ' + e['page'] + ')'}  <- {e['source']}{sp}"
+              + (f"  ({e['speedNote']})" if e.get('speedNote') else ''))
     n_copy = sum(e['copy'] for e in entries)
     n_missing = sum(1 for e in entries if not e['source'])
     print(f"{len(entries)} clips | to copy {n_copy} | on Loom {sum(not e['needs_upload'] for e in entries)} | missing {n_missing}")
@@ -104,9 +143,16 @@ def main():
     for e in entries:
         if e['copy']:
             target = os.path.join(dest, e['file'])
+            src = os.path.join(WS, e['source'])
+            if e.get('speed') and not e.get('speedNote'):
+                # This source already delivered sped (its sha256 is in the target's speed marker): skip.
+                if os.path.exists(target) and f"src={e['sha256']}" in speedmod.probe(target)['comment']:
+                    continue
+                speedmod.speed_copy(src, target, tag=f"src={e['sha256']}")
+                continue
             if os.path.exists(target) and sha256(target) == e['sha256']:
                 continue
-            shutil.copy2(os.path.join(WS, e['source']), target)
+            shutil.copy2(src, target)
     with open(os.path.join(dest, 'manifest.json'), 'w', encoding='utf8') as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
     print(f'copied {n_copy} files, wrote {manifest["dest"]}/manifest.json')

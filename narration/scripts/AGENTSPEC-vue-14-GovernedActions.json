@@ -1,25 +1,19 @@
 {
  "clip": "AGENTSPEC-vue-14-GovernedActions",
+ "mix": "b",
+ "speed": 0.9,
  "segments": [
   {
    "at": "doc",
-   "text": "Alright, this is the Governed Action Approval page for Agent Spec on Vue, umm, there's a problem with this one."
+   "text": "This is the Governed Action Approval page, Agent Spec on Vue, and I'm reporting an issue."
   },
   {
    "at": "evidence",
-   "text": "So the first way is an interrupt, but uh, Agent Spec agents can't pause for one at all."
-  },
-  {
-   "at": "evidence#2",
-   "text": "The other way needs the agent to know this approval tool, and there's no Agent Spec agent anywhere on the page."
+   "text": "It says here to pause the agent for the approval, but, uh, there's no Agent Spec agent anywhere on the page."
   },
   {
    "at": "+",
-   "text": "So it's just frontend code, nothing on the agent side, which is why the card never shows."
-  },
-  {
-   "at": "+",
-   "text": "Anyway, that's the one, could you have a look?"
+   "text": "So please add the agent for it. Thank you."
   }
  ]
 }

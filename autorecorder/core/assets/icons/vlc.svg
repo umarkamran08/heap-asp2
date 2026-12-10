@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
+<linearGradient id="arVb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa733"/><stop offset=".45" stop-color="#f88a0c"/><stop offset="1" stop-color="#d96500"/></linearGradient>
+<linearGradient id="arVc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffa22e"/><stop offset=".5" stop-color="#f57c00"/><stop offset="1" stop-color="#c85a00"/></linearGradient>
+<linearGradient id="arVw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f7f7f7"/><stop offset=".55" stop-color="#e3e3e3"/><stop offset="1" stop-color="#b9b9b9"/></linearGradient>
+</defs>
+<path d="M11 45h42l5 13a2 2 0 0 1-1.9 2.6H7.9A2 2 0 0 1 6 58z" fill="url(#arVb)"/>
+<path d="M11 45h42l1.1 3H9.9z" fill="#ffb95c" opacity=".7"/>
+<path d="M27.5 9.5a4.6 4.6 0 0 1 9 0L49 45.5c.6 1.9-.8 3.8-2.8 4.1-9.3 1.4-19.1 1.4-28.4 0-2-.3-3.4-2.2-2.8-4.1z" fill="url(#arVc)"/>
+<path d="M25.2 16h13.6l3.3 9.5c-6.6 1-13.6 1-20.2 0z" fill="url(#arVw)"/>
+<path d="M19.2 33.3 22 25.5h.1c6.5 1 13.4 1 19.9 0l2.8 7.8c-8.2 1.6-17.4 1.6-25.6 0z" fill="url(#arVc)"/>
+<path d="M19.2 33.3c8.2 1.6 17.4 1.6 25.6 0l3 8.6c-10 1.8-21.6 1.8-31.6 0z" fill="url(#arVw)"/>
+<path d="M31.3 7.8a1.6 1.6 0 0 1 1.4 0l-.6 3.3a7.2 7.2 0 0 0-.2 0z" fill="#ffb95c"/>
+</svg>

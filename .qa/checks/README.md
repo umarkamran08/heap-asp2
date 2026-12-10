@@ -23,7 +23,7 @@ and `out/checks/<clip>.checks/red-<t>s.jpg` (one frame per red run). Never touch
 | partly black: a band of dark rows (≤ #101010) over ≥ 35% of the screen, not fully black, for ≥ 4 s outside the terminal segments (a page that painted only a strip) | `part_black`, `issues` |
 | freezedetect (≥ 8 s) judged per segment: demo 90 s, ide 40, doc/evidence/notepad 25, outro/terminal 30, failure 40 | `freezes`, `issues` |
 | marks in order, inside the video, first mark ≤ 3 s, no unmarked tail > 45 s | `marks`, `issues` |
-| required segments: doc + demo; ❌/⚠️ also evidence + notepad; ✅ has no notepad unless `--note` mentions temperature | `segments_required`, `issues` |
+| required segments: doc + demo; ❌/⚠️ also evidence + notepad (level 2: neither; look B, `page.look: "b"`: no notepad on any level); ✅ has no notepad unless `--note` mentions temperature | `segments_required`, `issues` |
 | page errors, console errors, failed requests, failed recorder actions (events.jsonl), failed checkpoints (timeline v2), each tagged with its segment | `events_summary`, `status_signals`, `warnings` |
 | `failure` mark (take failed; the intentional failure terminal follows) | `status_signals` for ✅, else `warnings` |
 | red-pixel scan, 1 fps at 480×270: R > 170, G < 90, B < 90, ≥ 40 px, taskbar strip ignored; runs split where the count jumps | `red_runs`, `look_at` |

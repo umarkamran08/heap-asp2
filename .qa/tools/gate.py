@@ -12,6 +12,8 @@ Doc-shaped pages (AUTORECORDER §2b; `shape` in the page config, read through th
     `notepad-closed`; with a `docLink` its `dead-link` checkpoint is not judged here;
   - `doc-terminal`: the same plus a `terminal` mark.
   Level comes from the dump (`level`: 2 when the page is KNOWN_ISSUE in the repo's actions).
+Look-B pages (the page config's `look: 'b'`, read through the dump; else the timeline's `page.look`) have no Notepad on any level: their
+`notepad` / `notepad-closed` marks are never required.
 The recorder's `failure` mark / failure terminal is expected on finding clips and is not a gate failure.
 Failing page ids go to --fail-out (comma-separated; empty file = all passed). With --summary, a table
 of the failures is appended under --title. Exit 0 always: the workflow decides (one retake, then warn).
@@ -44,6 +46,7 @@ def check(page: dict, videos: Path) -> list[str]:
         return [f"timeline unreadable ({type(e).__name__})"]
     labels = [m.get("label") for m in d.get("marks", [])]
     why = []
+    look = page.get("look") or (d.get("page") or {}).get("look")   # the dump, else the take's own page.look
     shape = page.get("shape") or "full"
     if shape in ("doc", "doc-terminal"):
         if "evidence" not in labels:
@@ -52,7 +55,7 @@ def check(page: dict, videos: Path) -> list[str]:
         why += [f"evidence not found: {(c.get('expect') or '')[:90]}" for c in bad]
         if shape == "doc-terminal" and "terminal" not in labels:
             why.append("no terminal mark")
-        if page.get("level", 1) != 2:
+        if page.get("level", 1) != 2 and look != "b":
             why += [f"no {need} mark" for need in ("notepad", "notepad-closed") if need not in labels]
         return why
     if page.get("evidence"):
@@ -60,7 +63,7 @@ def check(page: dict, videos: Path) -> list[str]:
             why.append("no evidence mark")
         bad = [c for c in d.get("checkpoints", []) if c.get("label") == "evidence" and not c.get("ok")]
         why += [f"evidence not found: {(c.get('expect') or '')[:90]}" for c in bad]
-    for need in ("notepad", "notepad-closed"):
+    for need in ("notepad", "notepad-closed") if look != "b" else ():
         if need not in labels:
             why.append(f"no {need} mark")
     return why

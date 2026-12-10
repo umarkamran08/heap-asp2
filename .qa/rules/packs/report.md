@@ -29,7 +29,7 @@ Source of truth: the team doc's export, `C:\Users\QS\Downloads\_Updated Testing 
 ## REPORT §3. Result cell
 In this order, each part separated by `<br>`:
 
-1. **Emoji on its own line:** `✅`, `⚠️` or `❌` (criteria: QA-RULES §8). With no clip: `N/A` (plus `Note:` why, e.g. needs the Intelligence Platform) or `–`.
+1. **Emoji on its own line:** `✅`, `⚠️` or `❌` (criteria: QA-RULES §8). A page that says it is not available / not supported for the framework: `❌` + `Note: page says …`, no clip (AUTORECORDER §2b shape D). `N/A` only for an overview page with nothing to run; `–` for a parent row with no result of its own.
 2. **Loom link** to the clip. Link text:
    - ✅: `<Page> - JS` (status-style tables: `✅ <Page>`; never the word `Working`, the tick already says it) (suffix per variant: `- JS`, `- Vue`), e.g. `Frontend Tools - JS`.
    - ⚠️ / ❌: `Issue`, or `Not Working` when the page is unusable. `Working` is also used in the team doc.

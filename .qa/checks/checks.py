@@ -13,7 +13,9 @@ Checks (rubric: instructions/REVIEW.md):
   - required segments for the expected status (❌/⚠️: doc, demo, evidence, notepad; ✅: no notepad
     unless the note is temperature-only). Doc-shaped clips (AUTORECORDER §2b; the timeline's
     `page.shape`, which the recorder copies from the page config, with `page.level`): `doc` needs doc +
-    evidence, `doc-terminal` also terminal, and either one notepad on level 1; no demo, no ide
+    evidence, `doc-terminal` also terminal, and either one notepad on level 1; no demo, no ide.
+    Look B (`page.look: "b"`): never a notepad, even on level 1; the clip ends after the closing line
+    like level 2 (its still tail over the result is exempt)
   - events.jsonl: page errors, console errors, failed requests; failed checkpoints (timeline v2),
     each tagged with the segment it falls in
   - red-pixel scan at 1 fps: runs of saturated red, one frame per run. A run is only reported,
@@ -357,17 +359,19 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     temp_only = bool(note and re.search(r"temperature|temp issue", note, re.I))
     page_info = (tl or {}).get("page") or {}
     shape = page_info.get("shape") or "full"
+    # Look B (`page.look`): no Notepad on any level; the take ends after the closing line, like level 2.
+    no_notepad = page_info.get("level", 1) == 2 or page_info.get("look") == "b"
     if shape in ("doc", "doc-terminal"):
         # AUTORECORDER §2b: doc only (+ terminal), Notepad on level 1; no IDE, no demo.
         required = {"doc", "evidence"} | ({"terminal"} if shape == "doc-terminal" else set())
-        if expect_status in ("❌", "⚠️") and page_info.get("level", 1) != 2:
+        if expect_status in ("❌", "⚠️") and not no_notepad:
             required |= {"notepad"}
     else:
         required = {"doc", "demo"}
         # Level 2 (already reported, the timeline's `page.level`): the short clip ends after the demo, so
         # no evidence highlight and no Notepad are required (AUTORECORDER §2b / §2c).
         if expect_status in ("❌", "⚠️") and page_info.get("level", 1) != 2:
-            required |= {"evidence", "notepad"}
+            required |= {"evidence"} | (set() if no_notepad else {"notepad"})
     missing = sorted(k for k in required if k not in kinds) if tl else []
     if missing:
         issues.append("required segments missing for status %s: %s" % (expect_status or "?", ", ".join(missing)))
@@ -451,7 +455,7 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
                     ts = float(m["t"])
                     wait_windows.append((ts, next((e for e in ends_ if e >= ts), duration) + 1.0))
         res = [float(m["t"]) for m in marks if m["label"] in ("result", "build-error")]
-        if page_info.get("level") == 2 and res:
+        if (page_info.get("level") == 2 or page_info.get("look") == "b") and res:
             still_tail_from = max(res)
     fz_out = []
     for f in freezes:
@@ -466,7 +470,20 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
         if any(w0 - 0.5 <= f["start"] and end <= w1 for w0, w1 in wait_windows):
             rec["ok"], rec["exempt"] = True, "v2 agent wait"
         elif still_tail_from is not None and f["start"] >= still_tail_from - 6.0 and f["end"] is None:  # RN: the reply settles ~3.5 s before `result`
-            rec["ok"], rec["exempt"] = True, "v2 level-2 closing lines over the result"
+            rec["ok"], rec["exempt"] = True, ("v2 look-B closing lines over the result" if page_info.get("level") != 2
+                                              else "v2 level-2 closing lines over the result")
+        elif still_tail_from is not None and f["end"] is None:
+            # A still that starts inside the agent wait and runs on under the result / closing lines to the end:
+            # exempt when it lies wholly in the union of the wait windows and the tail (from result - 6 s).
+            reach = None
+            for w0, w1 in sorted([(w0 - 0.5, w1) for w0, w1 in wait_windows] + [(still_tail_from - 6.0, float("inf"))]):
+                if reach is None:
+                    if w0 <= f["start"] <= w1:
+                        reach = w1
+                elif w0 <= reach:
+                    reach = max(reach, w1)
+            if reach == float("inf"):
+                rec["ok"], rec["exempt"] = True, "v2 agent wait, then closing lines over the result"
         fz_out.append(rec)
         if not rec["ok"]:
             issues.append(f"frozen {dur:.0f}s at {fmt_t(f['start'])} in '{rec['segment']}' ({kind}, limit {limit}s)")

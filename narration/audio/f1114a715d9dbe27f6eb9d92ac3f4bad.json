@@ -1,0 +1,11 @@
+{
+ "text": "It says here to pause the agent for the approval, but, uh, there's no Agent Spec agent anywhere on the page.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 8.471,
+ "file": "f1114a715d9dbe27f6eb9d92ac3f4bad.mp3",
+ "clip": "AGENTSPEC-vue-14-GovernedActions",
+ "at": "evidence",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

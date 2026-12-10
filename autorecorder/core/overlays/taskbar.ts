@@ -3,6 +3,7 @@ import { logAction } from '../timeline';
 import { isFast } from '../fast';
 import { getGlobalCursorPos, humanClick, humanGlide, sleep } from './cursor';
 import { between } from './human';
+import { carryLookBState } from './look-b';
 
 /**
  * Height of the simulated Windows 11 taskbar, in CSS pixels.
@@ -363,6 +364,7 @@ export async function installOverlayInitScript(context: BrowserContext): Promise
  */
 export async function carryCursorToNextPage(page: Page): Promise<void> {
   if (isFast()) return;
+  await carryLookBState(page); // look B (core/look.ts): the tab titles follow into the next page; no-op otherwise
   const { x, y } = getGlobalCursorPos();
   const seq = ++navSeq;
   await page

@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { codiconFace, ICON_FAMILY, monoFontFace, MONO_STACK, uiFontFace, VSCODE_UI_STACK as UI_STACK } from '../assets/fonts';
 import { basename, join } from 'node:path';
 import { createHighlighter, type Highlighter } from 'shiki';
+import { GREYED_FILE, lookBIdeParts, setiIcon, type IdeLookB } from './look-b';
+
+export { type IdeLookB };
 
 export interface IdeTabConfig {
   filePath: string;
@@ -14,6 +17,8 @@ export interface IdeTabConfig {
   addedText?: string | string[];
   /** Scrolled and rested on, never drag-selected (the auto VERSIONS.md tab). */
   scrollOnly?: boolean;
+  /** Look B: this tab is the versions file (the frontend package.json): its `@copilotkit/*` lines are drag-selected under the `versions` mark. */
+  versions?: boolean;
 }
 
 function escapeHtml(text: string): string {
@@ -124,6 +129,11 @@ const CI = {
   method: 'ea8c', klass: 'eb5b', remote: 'eb3a', check: 'eab2', copilot: 'ec1e',
 } as const;
 
+/** A file's icon: look B draws VS Code's own (Seti), every other take the glyphs below. */
+function fileIcon(name: string, look?: IdeLookB): string {
+  return look ? setiIcon(name) : getFileIcon(name.split('.').pop() ?? '');
+}
+
 function getFileIcon(ext: string): string {
   const isTsx = ext === 'tsx' || ext === 'ts' || ext === 'js' || ext === 'jsx';
   const isPython = ext === 'py';
@@ -168,6 +178,8 @@ export async function generateIdeHtml(
   endLine = 30,
   extraTabs: IdeTabConfig[] = [],
   activeTabIdx = 0,
+  /** Look B (core/look.ts) only: terminal panel, extra open tabs and explorer entries. Absent = unchanged. */
+  look?: IdeLookB,
 ): Promise<string> {
   const tabsList: IdeTabConfig[] = [
     { filePath: primaryFilePath, startLine, endLine },
@@ -200,7 +212,7 @@ export async function generateIdeHtml(
     .map((tab, idx) => {
       const fileName = basename(tab.filePath);
       const ext = fileName.split('.').pop() ?? '';
-      const icon = getFileIcon(ext);
+      const icon = fileIcon(fileName, look);
       const isActive = idx === activeTabIdx;
 
       return `
@@ -295,7 +307,7 @@ export async function generateIdeHtml(
             <span class="breadcrumb-item ${isLast ? 'active' : ''}">
               ${
                 isLast
-                  ? getFileIcon(ext)
+                  ? fileIcon(part, look)
                   : ''
               }
               <span>${escapeHtml(part)}</span>
@@ -336,7 +348,7 @@ export async function generateIdeHtml(
 
   // Explorer: one tree built from every open file's path, folders first, so
   // backend files sit under backend/ and nothing is listed under the wrong folder.
-  interface TreeDir { dirs: Map<string, TreeDir>; files: Map<string, number> }
+  interface TreeDir { dirs: Map<string, TreeDir>; files: Map<string, number>; extra?: boolean }
   const rootTree: TreeDir = { dirs: new Map(), files: new Map() };
   tabsList.forEach((tab, tIdx) => {
     const parts = tab.filePath.replace(/\\/g, '/').split('/').filter(Boolean);
@@ -360,14 +372,27 @@ export async function generateIdeHtml(
     for (const ign of ['.next', 'node_modules']) if (!fe.dirs.has(ign)) fe.dirs.set(ign, { dirs: new Map(), files: new Map() });
   }
   const IGNORED = new Set(['.next', 'node_modules', '__pycache__', '.venv']);
+  // Look B: more of the real tree (unchanged files and folders, no git colour), never the open files again.
+  if (look) {
+    for (const entry of look.tree) {
+      const isDir = entry.endsWith('/');
+      const parts = entry.replace(/\/$/, '').split('/').filter(Boolean);
+      let node = rootTree;
+      for (const dir of isDir ? parts : parts.slice(0, -1)) {
+        if (!node.dirs.has(dir)) node.dirs.set(dir, { dirs: new Map(), files: new Map(), extra: true });
+        node = node.dirs.get(dir)!;
+      }
+      if (!isDir && !node.files.has(parts[parts.length - 1])) node.files.set(parts[parts.length - 1], -1);
+    }
+  }
   const walk = (node: TreeDir, depth: number): void => {
     const byName = (a: [string, unknown], b: [string, unknown]) => a[0].localeCompare(b[0], 'en', { sensitivity: 'base' });
     for (const [name, child] of [...node.dirs.entries()].sort(byName)) {
       const ignored = IGNORED.has(name);
       const empty = child.dirs.size === 0 && child.files.size === 0;
       // Git decorations: folders holding changed files in the modified colour with a dot.
-      const deco = ignored ? 'color:#8c8c8c' : depth === 1 ? 'color:#e2c08d' : 'color:#73c991';
-      const dot = ignored ? '' : `<span class="gdot" style="background:${depth === 1 ? '#e2c08d' : '#73c991'}"></span>`;
+      const deco = ignored ? 'color:#8c8c8c' : child.extra ? 'color:#cccccc' : depth === 1 ? 'color:#e2c08d' : 'color:#73c991';
+      const dot = ignored || child.extra ? '' : `<span class="gdot" style="background:${depth === 1 ? '#e2c08d' : '#73c991'}"></span>`;
       treeNodes.push(`
         <div class="tree-node folder-node" style="padding-left:${8 + depth * 8}px">
           ${guides(depth)}${empty ? chevronClosed : chevron}
@@ -376,10 +401,18 @@ export async function generateIdeHtml(
       walk(child, depth + 1);
     }
     for (const [name, tIdx] of [...node.files.entries()].sort(byName)) {
-      const ext = name.split('.').pop() ?? '';
+      if (tIdx < 0) {
+        // Look B: a real file that is not open (plain colour, no git tag).
+        treeNodes.push(`
+        <div class="tree-node file-node" style="padding-left:${8 + depth * 8 + 16}px">
+          ${guides(depth)}<span class="file-icon">${fileIcon(name, look)}</span>
+          <span class="file-label"${GREYED_FILE.test(name) ? ' style="color:#8c8c8c"' : ''}>${escapeHtml(name)}</span>
+        </div>`);
+        continue;
+      }
       treeNodes.push(`
         <div class="tree-node file-node${tIdx === activeTabIdx ? ' active-file' : ''}" data-tab-idx="${tIdx}" style="padding-left:${8 + depth * 8 + 16}px" onclick="window.switchIdeTab(${tIdx})">
-          ${guides(depth)}<span class="file-icon">${getFileIcon(ext)}</span>
+          ${guides(depth)}<span class="file-icon">${fileIcon(name, look)}</span>
           <span class="file-label" style="color:#e2c08d">${escapeHtml(name)}</span><span class="gtag">M</span>
         </div>`);
     }
@@ -389,6 +422,7 @@ export async function generateIdeHtml(
   const primaryExt = basename(primaryFilePath).split('.').pop() ?? '';
   const primaryLang = getLangLabel(primaryExt);
   const projectName = basename(rootDir) || 'workspace';
+  const lb = look ? lookBIdeParts(look, setiIcon, ci, MONO_STACK) : null;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -890,7 +924,7 @@ export async function generateIdeHtml(
     .statusbar-left, .statusbar-right { gap: 14px; }
     .line-num { color: #6e7681; font-size: 14px; }
     .line-num.current, .line-num.highlighted { color: #cccccc; }
-  </style>
+  </style>${lb ? `<style>${lb.css}</style>` : ''}
 </head>
 <body>
   <div class="vscode-container">
@@ -907,7 +941,7 @@ export async function generateIdeHtml(
         <div class="cc-box">${ci(CI.search, 14)}<span>${escapeHtml(projectName)}</span></div>
       </div>
       <div class="titlebar-controls">
-        <span class="lay">${ci(CI.layoutLeft, 16)}${ci(CI.layoutPanel, 16)}${ci(CI.layoutRight, 16)}${ci(CI.layout, 16)}</span>
+        ${lb ? lb.titleExtra : ''}<span class="lay">${ci(CI.layoutLeft, 16)}${ci(CI.layoutPanel, 16)}${ci(CI.layoutRight, 16)}${ci(CI.layout, 16)}</span>
         <span class="cap"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5.5h10" stroke="#ccc"/></svg></span>
         <span class="cap"><svg width="10" height="10" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" stroke="#ccc" fill="none"/></svg></span>
         <span class="cap"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="#ccc"/></svg></span>
@@ -924,7 +958,7 @@ export async function generateIdeHtml(
           <div class="activity-icon">${ci(CI.scm, 24)}<span class="badge">12</span></div>
           <div class="activity-icon">${ci(CI.debug, 24)}</div>
           <div class="activity-icon">${ci(CI.extensions, 24)}<span class="badge">1</span></div>
-          <div class="activity-icon">${ci(CI.beaker, 24)}</div>
+          <div class="activity-icon">${ci(CI.beaker, 24)}</div>${lb ? lb.activityExtra : ''}
         </div>
         <div class="activity-group">
           <div class="activity-icon">${ci(CI.account, 24)}</div>
@@ -953,12 +987,12 @@ export async function generateIdeHtml(
       <main class="editor-pane">
         <div class="tabs-bar">
           <div class="tabs-left">
-            ${tabHeadersHtml}
+            ${tabHeadersHtml}${lb ? lb.tabsExtra : ''}
           </div>
           <div class="tabs-right-actions">${ci(CI.split, 16)}${ci(CI.ellipsis, 16)}</div>
         </div>
 
-        ${tabBodiesHtml}
+        ${tabBodiesHtml}${lb ? lb.panel : ''}
       </main>
     </div>
 
@@ -976,7 +1010,7 @@ export async function generateIdeHtml(
         <span class="statusbar-item">UTF-8</span>
         <span class="statusbar-item">LF</span>
         <span class="statusbar-item">{ } ${primaryLang}</span>
-        <span class="statusbar-item">${ci(CI.check, 16)} Prettier</span>
+        <span class="statusbar-item">${ci(CI.check, 16)} Prettier</span>${lb ? lb.statusRightExtra : ''}
         <span class="statusbar-item">${ci(CI.bell, 16)}</span>
       </div>
     </footer>

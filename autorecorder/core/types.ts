@@ -146,6 +146,16 @@ export interface PageDefinition {
   findingFlow?: 'v2';
 
   /**
+   * Opt-in desktop style of the clip (owner, 2026-12-10; core/look.ts). `'b'`: a browser window frame
+   * (tabs + toolbar) over the doc and demo, the demo opened as a "localhost" tab, a different taskbar
+   * style, a busier VS Code (terminal panel, more tabs, the real frontend package.json for the
+   * `versions` line), no Notepad (the clip ends like a level-2 v2 clip after `result` / the
+   * `server-error` terminal / the last `evidence` / `also`), small cursor changes. Always the v2
+   * finding flow; not on shape `doc-terminal`. Unset = today's look, unchanged.
+   */
+  look?: 'b';
+
+  /**
    * Shape `doc`: a URL the doc links to for a required piece, opened after the doc so its 404
    * shows (`dead-link` mark, plus a `dead-link` checkpoint ok when it answers HTTP >= 400).
    */

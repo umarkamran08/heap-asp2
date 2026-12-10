@@ -5,6 +5,8 @@ import { checkExpectUi, clickTargetAt } from '../ui-log';
 import { isFast } from '../fast';
 import { headCutS } from '../trim-head';
 import { setVoiceHeadFloor } from '../voice';
+import { isLookB } from '../look';
+import { lookBIdleDrift, resetLookBIdle } from './hold-motion';
 
 export { beat, sleep };
 
@@ -70,6 +72,10 @@ interface ArcOpts {
   rng: Rng;
   /** Hand tremor at low speed. Off for drags (it would wobble the selection). */
   tremor: boolean;
+  /** Duration multiplier (look-B hold gestures); absent = 1. */
+  slow?: number;
+  /** Look-B hold gestures: progress follows the clock and the move stops at this Date.now() deadline. */
+  deadline?: number;
 }
 
 /**
@@ -77,10 +83,11 @@ interface ArcOpts {
  * by the (seeded) duration, so the random draws per move do not depend on how
  * fast this machine paints; only the sleep between frames does.
  */
-async function arc(page: Page, sx: number, sy: number, tx: number, ty: number, o: ArcOpts): Promise<void> {
+async function arc(page: Page, sx: number, sy: number, tx: number, ty: number, o: ArcOpts): Promise<{ x: number; y: number }> {
   const dist = Math.hypot(tx - sx, ty - sy);
-  if (dist < 1) return;
-  const durMs = glideDurationMs(dist, o.rng);
+  if (dist < 1) return { x: tx, y: ty };
+  // Look B (core/look.ts): a quicker hand (x0.7); `slow` stretches a deliberate gesture.
+  const durMs = glideDurationMs(dist, o.rng) * (isLookB() ? 0.7 : 1) * (o.slow ?? 1);
   const steps = Math.max(4, Math.round(durMs / FRAME_MS));
   const nx = -(ty - sy) / dist;
   const ny = (tx - sx) / dist;
@@ -96,7 +103,10 @@ async function arc(page: Page, sx: number, sy: number, tx: number, ty: number, o
   let px = sx;
   let py = sy;
   for (let i = 1; i <= steps; i++) {
-    const r = i / steps;
+    // With a deadline (look-B holds) the move follows the clock, so slow painting never stretches it,
+    // and it stops where it is once the deadline has passed.
+    if (o.deadline !== undefined && Date.now() >= o.deadline) return { x: px, y: py };
+    const r = o.deadline !== undefined ? Math.min(1, Math.max(i / steps, (Date.now() - t0) / (steps * FRAME_MS))) : i / steps;
     // Asymmetric speed: warp time so the peak velocity falls near 40% of the
     // move (fast launch, longer settle), then a smooth ease in/out.
     const w = r + 0.45 * r * (1 - r);
@@ -116,7 +126,9 @@ async function arc(page: Page, sx: number, sy: number, tx: number, ty: number, o
     await paintCursor(page, cx, cy);
     const wait = t0 + i * FRAME_MS - Date.now();
     if (wait > 0) await sleep(wait);
+    if (r >= 1) break;
   }
+  return { x: px, y: py };
 }
 
 export interface GlideOptions {
@@ -124,6 +136,10 @@ export interface GlideOptions {
   drag?: boolean;
   /** Draw from the idle stream instead of the take's (moves inside open-ended waits). */
   idle?: boolean;
+  /** Duration multiplier for a slow, deliberate move (look-B hold gestures). */
+  slow?: number;
+  /** Look-B hold gestures: stop by this Date.now() (the hold's end); progress follows the clock. */
+  deadline?: number;
 }
 
 function clampToViewport(page: Page, x: number, y: number): { x: number; y: number } {
@@ -181,13 +197,22 @@ export async function humanGlide(
 
   const curve = opts.drag ? Math.min(6, distance * 0.03) : Math.min(90, distance * 0.18);
   const tremor = !opts.drag;
-  const overshoots = !opts.drag && distance > 150 && rng() < 0.35;
+  const slow = opts.slow;
+  const deadline = opts.deadline;
+  if (deadline !== undefined) {
+    // Look-B hold gesture: one clock-bound arc, no overshoot, never past the hold's end.
+    const end = await arc(page, startX, startY, targetX, targetY, { curve, rng, tremor, slow, deadline });
+    setGlobalCursorPos(end.x, end.y);
+    return;
+  }
+  // Look B: the hand overshoots a little more often (same draw, so the take's stream is unchanged).
+  const overshoots = !opts.drag && distance > 150 && rng() < (isLookB() ? 0.5 : 0.35);
   if (overshoots) {
     const over = (0.01 + rng() * 0.03) * distance;
     const ux = (targetX - startX) / distance;
     const uy = (targetY - startY) / distance;
     const o = clampToViewport(page, targetX + ux * over + (rng() - 0.5) * 4, targetY + uy * over + (rng() - 0.5) * 4);
-    await arc(page, startX, startY, o.x, o.y, { curve, rng, tremor });
+    await arc(page, startX, startY, o.x, o.y, { curve, rng, tremor, slow });
     await sleep(30 + rng() * 50);
     if (rng() < 0.35) {
       // Two corrective nudges: most of the way back, a beat, then onto it.
@@ -200,7 +225,7 @@ export async function humanGlide(
       await arc(page, o.x, o.y, targetX, targetY, { curve: 3, rng, tremor });
     }
   } else {
-    await arc(page, startX, startY, targetX, targetY, { curve, rng, tremor });
+    await arc(page, startX, startY, targetX, targetY, { curve, rng, tremor, slow });
   }
 
   // Exact target anchor
@@ -236,6 +261,14 @@ export async function humanClick(page: Page, opts: { log?: boolean; hoverMs?: [n
   }
   const [lo, hi] = opts.hoverMs ?? [40, 160];
   await sleep(between(lo, hi));
+  if (isLookB()) {
+    // Look B: no scale-down on the press.
+    await page.mouse.down();
+    await sleep(between(45, 90));
+    await page.mouse.up();
+    await sleep(40);
+    return;
+  }
 
   await page.evaluate(`
     (function() {
@@ -264,6 +297,10 @@ export async function humanClick(page: Page, opts: { log?: boolean; hoverMs?: [n
 export async function visualClick(page: Page): Promise<void> {
   if (isFast()) return;
   await sleep(between(40, 110));
+  if (isLookB()) {
+    await sleep(between(45, 90)); // look B: no scale-down on the press
+    return;
+  }
   const set = (sc: string) =>
     page
       .evaluate(`(function(){var c=document.getElementById('playwright-virtual-mouse');if(c)c.style.transform='translate(-4px, -2px) scale(${sc})';})()`)
@@ -298,6 +335,7 @@ let lastGlanceAt = 0;
  */
 export async function idleDrift(page: Page, driftY = 0): Promise<void> {
   if (isFast()) return;
+  if (isLookB()) return lookBIdleDrift(page, driftY); // look B: wider moves, glances at the newest message
   const now = Date.now();
   if (now < nextIdleAt) return;
   nextIdleAt = now + 1500 + idleRand() * 2500;
@@ -322,6 +360,7 @@ export function resetIdle(): void {
   nextIdleAt = 0;
   lastGlanceAt = 0;
   firstMoveS = null;
+  resetLookBIdle();
   setVoiceHeadFloor(0);
 }
 

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { logEvent, timelineMarks, timelineNow } from './timeline';
+import { isLookB } from './look';
 
 // ---------------------------------------------------------------------------------------------
 // Voice gate: the recorder waits before a narrated mark until the voice lines before it have
@@ -56,11 +57,14 @@ export function loadVoicePlan(root: string, pageId: string, clip: string): void 
   // Same source as narrate.py fit: only metas for today's model and voice reference count.
   const model = process.env.FISH_MODEL || 's2.1-pro-free';
   const ref = String(readJson(join(root, 'narration', 'voice.json'))?.refSha256 ?? '').trim().toLowerCase();
+  // A script may set a top-level `speed`; its audio metadata then carries the same `speed` (none = 1.0),
+  // so the recorder paces to the very file narrate.py mixes.
+  const speed = Number(script?.speed) || 1;
   if (ref && existsSync(audioDir)) {
     for (const f of readdirSync(audioDir)) {
       if (!f.endsWith('.json')) continue;
       const a = readJson(join(audioDir, f));
-      if (a?.text && a?.duration && a.model === model && String(a.refSha256 ?? '').toLowerCase() === ref) dur.set(a.text, a.duration);
+      if (a?.text && a?.duration && a.model === model && String(a.refSha256 ?? '').toLowerCase() === ref && (Number(a.speed) || 1) === speed) dur.set(a.text, a.duration);
     }
   }
   plan = { segs, durs: segs.map((s) => dur.get(s.text) ?? words(s.text) / WPS) };
@@ -103,10 +107,22 @@ function resolve(key: string): number | null {
 function ends(p: Plan, upto: number): (number | null)[] {
   const starts: (number | null)[] = [];
   const out: (number | null)[] = [];
+  const lookB = isLookB();
   for (let i = 0; i < upto; i++) {
-    const s = p.segs[i].at === '+'
+    let s = p.segs[i].at === '+'
       ? (i > 0 && starts[i - 1] != null ? starts[i - 1]! + p.durs[i - 1] + FOLLOW_GAP : null)
       : resolve(p.segs[i].at);
+    // Look B (core/look.ts): a `+` line whose previous line was dropped (its optional mark, e.g.
+    // `server-error`, never fired) re-attaches to the last line that is placed, so the closing line still
+    // plays (after `result`). narrate.py line_starts applies the same rule when timeline page.look == 'b'.
+    if (s == null && lookB && p.segs[i].at === '+') {
+      for (let k = i - 1; k >= 0; k--) {
+        if (out[k] != null) {
+          s = out[k]! - LEAD + FOLLOW_GAP;
+          break;
+        }
+      }
+    }
     starts.push(s);
     out.push(s == null ? null : s + LEAD + p.durs[i]);
   }
@@ -172,6 +188,19 @@ export function voiceHoldMs(label: string, ownLineOnly = false): number {
   // ownLineOnly (v2 IDE tab walk): the line itself, not its `+` lines (the walk goes on under them).
   if (!ownLineOnly) for (let k = i + 1; k < plan.segs.length && plan.segs[k].at === '+'; k++) end += FOLLOW_GAP + plan.durs[k];
   return Math.max(0, Math.round((end + SAFETY - timelineNow()) * 1000));
+}
+
+/**
+ * Milliseconds left until the line at `key` (with its `+` lines) has ended, on the same clock as
+ * voiceGate (the head the recorder trims counts, which voiceHoldMs ignores); 0 when there is none.
+ */
+export function voiceLeftMs(key: string): number {
+  if (!plan || !enabled || !timelineNow()) return 0;
+  let i = plan.segs.findIndex((s) => s.at === key);
+  if (i < 0) return 0;
+  while (i + 1 < plan.segs.length && plan.segs[i + 1].at === '+') i++;
+  const end = ends(plan, i + 1)[i];
+  return end == null ? 0 : Math.max(0, Math.round((end + SAFETY - timelineNow()) * 1000));
 }
 
 /**

@@ -22,8 +22,17 @@ FRESH_ONLY = None  # report date (YYYY-MM-DD) when --fresh-only is given
 TODAY_ONLY = None  # date (YYYY-MM-DD) when --today-only is given: rows not filmed that day get an empty result cell
 
 
+def no_finding_refs(s):
+    """Owner 2026-12-10: no finding numbers in the report docs. Drops 'FINDINGS.md #N' / 'finding #N'
+    references from a note ('(FINDINGS.md #12; runs 1, 2)' -> '(runs 1, 2)', '(FINDINGS.md #12)' -> '')."""
+    s = re.sub(r'\(\s*(?:see\s+)?(?:FINDINGS(?:\.md)?|findings?)\s*#\d+(?:\s*,\s*#\d+)*\s*\)', '', s)
+    s = re.sub(r'(?:see\s+)?(?:FINDINGS(?:\.md)?|findings?)\s*#\d+(?:\s*,\s*#\d+)*\s*[;,]?\s*', '', s)
+    return re.sub(r'\s+([.,;:])', r'\1', re.sub(r'  +', ' ', s)).strip()
+
+
 def esc(s):
-    return html.escape(s.replace('`', ''))   # notes may carry `code` marks; the doc gets plain text
+    # notes may carry `code` marks; the doc gets plain text
+    return html.escape(no_finding_refs(s.replace('`', '')))
 
 
 def href(l):
@@ -93,11 +102,13 @@ def covered_by(a, p):
 
 
 def findings_tag(p):
-    return '(' + ', '.join(f'#{n}' for n in p.get('findings') or []) + ')' if p.get('findings') else ''
+    """Owner 2026-12-10: no finding numbers (#N) in the report docs; they stay in FINDINGS.md / assignment.json."""
+    return ''
 
 
 def same_as_cell(a, p, m):
-    """Owner 2026-12-09: a covered row shows its main page's status and points at the main page's video."""
+    """Owner 2026-12-09: a covered row shows its main page's status and points at the main page's video.
+    Owner 2026-12-10: it also states its own issue, so a reader doesn't have to open the other row."""
     links = [l for l in m.get('links', []) if l.get('clip') or l.get('loom')]
     name = esc(m['label'])
     ref = f'<a href="{href(links[0])}">{name}</a>' if links else name
@@ -106,14 +117,33 @@ def same_as_cell(a, p, m):
     line = f'Same issue as {ref} {esc(findings_tag(p))}'.rstrip()
     st = m['status']
     if a['report']['style'] == 'team':
-        return '<br>'.join([st, line])
-    return '<br>'.join([esc(st + (' ' + STATUS_WORDS[st] if st in STATUS_WORDS else '')), f'<span style="font-size:9pt">{line}</span>'])
+        return '<br>'.join([st, line] + [esc(n) for n in p.get('notes', [])])
+    return '<br>'.join([esc(st + (' ' + STATUS_WORDS[st] if st in STATUS_WORDS else '')), f'<span style="font-size:9pt">{line}</span>'] +
+                       [f'<span style="font-size:9pt">{esc(n)}</span>' for n in p.get('notes', [])])
+
+
+def not_available(p):
+    """A page that says it is not available for the framework: no clip (AUTORECORDER §2b shape D)."""
+    return (p['status'] == '❌' and not p.get('links')
+            and any(re.search(r'not available|page says', n, re.I) for n in p.get('notes', [])))
+
+
+def not_available_cell(a, p):
+    """Owner 2026-12-10: never a video. Owner 2026-12-11: the rows read "❌" plus the note (was "N/A")."""
+    if TODAY_ONLY and not any(l.get('filmed') == TODAY_ONLY for q in a['pages'] for l in q.get('links') or []):
+        return ''
+    notes = [esc(n) for n in p['notes']]
+    if a['report']['style'] != 'team':
+        notes = [f'<span style="font-size:9pt">{n}</span>' for n in notes]
+    return '<br>'.join(['❌'] + notes)
 
 
 def cell(a, p):
     # Owner, 2026-11-18: guide rows are no longer marked "❌ Blocked" when the quickstart is blocked
     # (old QA-RULES 8b). Each page shows its own result; the quickstart problem is reported once, on the
     # quickstart row. A page never built (notTested) just says so.
+    if not_available(p):
+        return not_available_cell(a, p)
     m = main_of(a, p)
     if m is not None:
         # a sameAs row is filled on the days its main page was filmed (--today-only)

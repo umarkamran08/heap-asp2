@@ -37,7 +37,7 @@ export const PAGES_INTERACT: PageDefinition[] = [
     waitAfterPromptMs: 5000,
   },
   {
-    id: 'governed-actions', findingFlow: 'v2' as const /* owner run 2 2026-12-08, AUTORECORDER §2c doc shape */, name: 'Governed Actions (Vue)', videoName: 'GovernedActions', videoFile: '14-GovernedActions',
+    id: 'governed-actions', look: 'b', findingFlow: 'v2' as const /* owner run 2 2026-12-08, AUTORECORDER §2c doc shape */, name: 'Governed Actions (Vue)', videoName: 'GovernedActions', videoFile: '14-GovernedActions',
     docPath: 'human-in-the-loop/governed-actions', route: '/governed-actions',
     // AUTORECORDER §2b shape A: Vue frontend only, no Agent Spec agent for the approval anywhere on the page (FINDINGS.md #8).
     shape: 'doc',
