@@ -636,7 +636,7 @@ jobs:
     needs: [plan, record]
     if: always() && needs.plan.result == 'success' && (inputs.mode || 'record') == 'record'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -736,10 +736,29 @@ jobs:
         run: |
           mkdir -p out/run/videos
           [ -d autorecorder/videos ] && cp -r autorecorder/videos/. out/run/videos/ || true
+
+      # The 1.2x and review steps never fail the job: the clips are uploaded without them.
+      - name: 1.2x copies of the narrated clips
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 40
+        run: python .qa/report/speed.py --run out/run --jobs 2
+
+      - name: Review packets (contact sheets, cards, batches; no LLM)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          fc-list 2>/dev/null | grep -qi dejavu || sudo apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true
+          python .qa/review/ci_build.py out/run --assignment assignment.json --out out/review --run-id "$GITHUB_RUN_ID"
+
+      - name: Split clips into parts
+        if: always()
+        run: |
           # Clips go in run-<date>-clips-1..4 (size-balanced), the rest in run-<date>: smaller zips that
           # download in parallel (.qa/tools/fetch_run.py puts them back into one folder).
           python .qa/tools/split_clips.py out/run out/clips --parts 4 || true
-          du -sh out/run out/clips/* || true
+          du -sh out/run out/clips/* out/review || true
 
       - name: Upload run-${{ needs.plan.outputs.date }}
         if: always()
@@ -790,6 +809,26 @@ jobs:
           retention-days: 7
           overwrite: true
           compression-level: 0   # mp4/webm are already compressed
+      - name: Upload run-${{ needs.plan.outputs.date }}-normal-speed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ needs.plan.outputs.date }}-normal-speed
+          path: out/clips/normal/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+          compression-level: 0   # already compressed
+      - name: Upload run-${{ needs.plan.outputs.date }}-review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ needs.plan.outputs.date }}-review
+          path: out/review/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+          compression-level: 0   # already compressed
 
       - name: Delete temporary shard artifacts
         if: always()

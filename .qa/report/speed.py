@@ -3,12 +3,16 @@
 The take, timeline, fit, checks and review all stay at 1x; only the delivered (uploaded) file is sped up.
 
   python speed.py <in.mp4> <out.mp4>        one clip by hand (e.g. into 3-output/<date>/work/)
+  python speed.py --run <run> [--jobs 2]    CI report job: every <run>/narration/<clip>.narrated.mp4 to
+                                            <run>/deliver/<clip>.mp4 (marker src=<sha256 of the narrated mp4>).
+                                            A clip that fails is warned about and skipped; exit 0.
 
 Video setpts=PTS/SPEED, audio atempo=SPEED (pitch kept), libx264 crf 20 preset faster yuv420p, aac 160k,
 +faststart. The output must have video and audio and last input/SPEED (within 0.3 s). The output carries
 the marker comment `qa-speed=<SPEED>` (deliver.py adds `src=<source sha256>`); a file that already has one is never sped again.
 """
-import json, os, subprocess, sys
+import glob, hashlib, json, os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 SPEED = 1.2           # the one delivery factor
 TOLERANCE_S = 0.3     # output duration vs input / SPEED
@@ -66,8 +70,38 @@ def speed_copy(src, dst, speed=SPEED, tag=None):
             os.remove(tmp)
 
 
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def speed_run(run, jobs=2):
+    """Sped copy of every narrated clip of a run folder, into <run>/deliver/<clip>.mp4 (deliver.py uses them)."""
+    srcs = sorted(glob.glob(os.path.join(run, 'narration', '*.narrated.mp4')))
+
+    def one(src):
+        dst = os.path.join(run, 'deliver', os.path.basename(src)[:-len('.narrated.mp4')] + '.mp4')
+        try:
+            out = speed_copy(src, dst, tag=f'src={sha256(src)}')
+            print(f'speed: {dst} ({SPEED}x, {out["duration"]:.2f}s)', flush=True)
+            return True
+        except Exception as e:  # the normal-speed clip is still delivered
+            print(f'::warning::1.2x copy failed for {os.path.basename(src)}: {e}', flush=True)
+            return False
+
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
+        ok = sum(ex.map(one, srcs))
+    print(f'speed: {ok} of {len(srcs)} narrated clips at {SPEED}x')
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) in (2, 4) and argv[0] == '--run':
+        speed_run(argv[1], int(argv[3]) if len(argv) == 4 else 2)
+        return 0
     if len(argv) != 2:
         print('usage: python speed.py <in.mp4> <out.mp4>', file=sys.stderr)
         return 2

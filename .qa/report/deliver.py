@@ -12,7 +12,8 @@ Usage:
 - Only clips that still need upload (no Loom URL) are copied, unless --all. The manifest lists every clip.
 - --only-approved: only pages whose review.verdict is "approved"; any paths given are added to the assignments.
 - Dry run by default (prints the plan, writes nothing except --manifest-out). --apply copies and writes manifest.json.
-- Speed (speed.py): a ❌/⚠️ clip of a look-B page (its timeline's `page.look` is "b"; the timeline is looked up
+- CI's 1.2x copy (<run>/deliver/<clip>.mp4, report job) of the chosen source is delivered as is, whatever the look.
+- Speed (speed.py), when CI made none: a ❌/⚠️ clip of a look-B page (its timeline's `page.look` is "b"; the timeline is looked up
   next to the source, in its run's videos/, or in a --from dir or its videos/) is delivered sped up (speed.SPEED,
   1.2x) under the same file name; its manifest entry gets `"speed": 1.2`. No timeline found: delivered at 1x, and
   the listing says so. A source that already carries the speed marker is copied as is (never sped twice).
@@ -48,6 +49,9 @@ def find(clip, dirs, narrated=False):
     names = [os.path.join(d, clip + '.narrated.mp4') for d in dirs]
     names += [os.path.join(d, 'narration', clip + '.narrated.mp4') for d in dirs]
     names += [os.path.join(d, clip + ext) for ext in ('.mp4', '.webm') for d in dirs]
+    # last: the 1.2x copy CI made (<run>/deliver/), when the normal-speed file was not downloaded
+    names += [os.path.join(x, 'deliver', clip + '.mp4') for d in dirs for x in (d, os.path.dirname(os.path.abspath(d)))
+              if narrated]
     hits = [p for p in names if os.path.isfile(p)]
     if narrated:
         hits = [p for p in hits if p.endswith('.narrated.mp4') or has_audio(p)]
@@ -62,6 +66,17 @@ def find_timeline(clip, src, dirs):
     for d in cands:
         p = os.path.join(d, clip + '.timeline.json')
         if os.path.isfile(p):
+            return p
+    return None
+
+
+def ci_sped(clip, src, sha):
+    """CI's 1.2x copy of exactly this source (speed.py --run: <run>/deliver/<clip>.mp4, its marker holds the
+    source's sha256), or None. A clip re-mixed locally has another sha256, so it is sped here again."""
+    sd = os.path.dirname(src)
+    for d in (sd, os.path.dirname(sd)):
+        p = os.path.join(d, 'deliver', clip + '.mp4')
+        if os.path.isfile(p) and os.path.abspath(p) != os.path.abspath(src) and f'src={sha}' in speedmod.probe(p)['comment']:
             return p
     return None
 
@@ -118,7 +133,14 @@ def main():
                  'alternatives': [os.path.relpath(h, WS).replace('\\', '/') for h in hits[1:]]}
             e['copy'] = bool(src) and (e['needs_upload'] or args.all)
             if src and p.get('status') in ('❌', '⚠️') and src.endswith('.mp4'):
-                speed_plan(e, clip, src, args.dirs)
+                twin = ci_sped(clip, src, e['sha256'])
+                if twin:
+                    e.update(source=os.path.relpath(twin, WS).replace('\\', '/'), sha256=sha256(twin), file=clip + '.mp4',
+                             speed=speedmod.SPEED, speedNote='1.2x copy made by CI')
+                elif speedmod.is_sped(src):
+                    e.update(speed=speedmod.SPEED, speedNote='source already sped up: copied as is')
+                else:
+                    speed_plan(e, clip, src, args.dirs)
             entries.append(e)
 
     manifest = {'date': args.date, 'dest': os.path.relpath(dest, WS).replace('\\', '/'), 'from': args.dirs,

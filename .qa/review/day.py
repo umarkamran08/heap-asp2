@@ -13,12 +13,16 @@ newest take of every clip:
     reviewer every automatic check passed. <review>/verdicts/auto-pass.jsonl is rewritten empty.
 Second-agent verify of the first verdicts: verify.py.
 
+The CI report job already builds each run's packets (ci_build.py, artifact run-<date>-review): when
+<run>/review/packets/index.json is there it is copied and used as is. --rebuild builds them here again (the repo's
+assignment, narration or the clips changed after the run); --at-run-commit and --post-upload also rebuild.
+
 --at-run-commit  read assignment/FINDINGS/config/narration as of each run's commit (gh run view headSha +
                  git archive into a temp dir): use it when the repo changed after the run (re-checking an old run).
 """
 from __future__ import annotations
 
-import argparse, glob, json, os, re, subprocess, sys, tempfile
+import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,12 +65,36 @@ def snapshot(repo_dir, repo, run_id, tmp):
     return os.path.join(dest, "assignment.json"), sha[:9]
 
 
+def localise(run, repo_dir, out):
+    """Use the packets CI built for this run: copy them to `out` with their paths made absolute. False when none."""
+    base = os.path.abspath(packet.run_files(run))
+    src = os.path.join(base, "review", "packets")
+    j = packet.rjson(os.path.join(src, "index.json"))
+    if not j or not j.get("clips"):
+        return False
+    shutil.copytree(src, out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("batches.json"))
+
+    def full(k, v):
+        if not isinstance(v, str) or k == "demo_url":
+            return v
+        if v.startswith("repo:"):
+            return os.path.normpath(os.path.join(repo_dir, v[5:]))
+        return os.path.normpath(os.path.join(base, v))
+
+    for c in j["clips"]:
+        c["dig_in"] = {k: full(k, v) for k, v in (c.get("dig_in") or {}).items()}
+    with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f:
+        json.dump(j, f, ensure_ascii=False, indent=1)
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("day")
     ap.add_argument("--repos")
     ap.add_argument("--at-run-commit", action="store_true")
     ap.add_argument("--post-upload", action="store_true")
+    ap.add_argument("--rebuild", action="store_true", help="build packets here even when CI already did")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--batch", type=int, default=5)
     ap.add_argument("--out", help="review root (default <day>/review): packets/ and verdicts/ go under it")
@@ -93,7 +121,10 @@ def main():
         out = os.path.join(pk_root, repo, "r" + rid)
         print(f"{repo} r{rid} (repo @ {sha}) ...", flush=True)
         args = [run, "--assignment", asg, "--out", out, "--jobs", str(a.jobs)] + (["--post-upload"] if a.post_upload else [])
-        packet.main(args)
+        if not (a.rebuild or a.at_run_commit or a.post_upload) and localise(run, dirs[repo], out):
+            print("  packets built by CI")
+        else:
+            packet.main(args)
         for c in (packet.rjson(os.path.join(out, "index.json"), {}) or {}).get("clips", []):
             if c.get("run") == rid or "run" not in c:
                 k = (repo, c["clip"])
@@ -115,10 +146,8 @@ def main():
                                 "saw": f"not reviewed (REVIEW §11): every checkpoint ok, Expected UI seen: {seen}",
                                 "verdict": "pass", "observed_status": "✅", "evidence": "log: checkpoints + Expected UI",
                                 "confidence": 1.0, "flags": [], "dug_in": False}, ensure_ascii=False) + "\n")
-    n_b = max(1, (len(items) + a.batch - 1) // a.batch)
-    batches = [[] for _ in range(n_b)]
-    for i, c in enumerate(items):  # round-robin: risky clips spread over the batches
-        batches[i % n_b].append(batch_entry(c, dirs))
+    batches = make_batches(items, a.batch, dirs)
+    n_b = len(batches)
     os.makedirs(pk_root, exist_ok=True)
     with open(os.path.join(pk_root, "batches.json"), "w", encoding="utf-8") as f:
         json.dump(batches, f, ensure_ascii=False, indent=1)
@@ -131,6 +160,15 @@ def main():
         print(f"{len(ok_status)} ✅ clips still reviewed; why (a clip can have several reasons):")
         for w, n in hist.most_common():
             print(f"  {n:4d}  {w}")
+
+
+def make_batches(items, size, dirs):
+    """Batches of <= size clips, round-robin: risky clips (first in items) spread over the batches."""
+    n_b = max(1, (len(items) + size - 1) // size)
+    batches = [[] for _ in range(n_b)]
+    for i, c in enumerate(items):
+        batches[i % n_b].append(batch_entry(c, dirs))
+    return batches
 
 
 def batch_entry(c, dirs):

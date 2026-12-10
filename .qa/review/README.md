@@ -1,11 +1,13 @@
 # qa-kit/review: review packets (owner, 2026-11-24)
 
+The CI report job already builds each run's packets with `ci_build.py` (artifact `run-<date>-review`, unpacked as `<run>/review/packets/`: sheets, cards, `index.json`, and a one-run `batches.json` with paths relative to the run folder). `day.py` uses them as they are and writes the day's `batches.json` with local paths; `--rebuild` (also `--at-run-commit`, `--post-upload`) builds them locally, needed when the assignment, narration or a clip changed after the run.
+
 One command turns a day's CI runs into per-clip packets (sheet + card + dig-in paths), batches every clip (clean ✅ ones too) for a Haiku reviewer; a second command lists every non-pass verdict for an independent verifier. Stdlib Python + ffmpeg/ffprobe, no LLM, CI-safe. Briefs: [HAIKU-BRIEF.md](HAIKU-BRIEF.md) (first review: logs first, then key frames, dig in when they disagree), [VERIFY-BRIEF.md](VERIFY-BRIEF.md) (second agent). Rules: [packs/review.md](../../rules/packs/review.md) REVIEW §10, §11.
 
 ```sh
 # all downloaded runs of a day -> <review>/packets/<repo>/r<id>/, <review>/verdicts/auto-pass.jsonl, <review>/packets/batches.json
 # (<review> = --out, default <day>/review; newest take per clip; every clip, 5 per batch)
-python 2-shared/qa-kit/review/day.py 3-output/<date> [--repos heap-ntg1,...] [--at-run-commit] [--post-upload] [--out <dir>]
+python 2-shared/qa-kit/review/day.py 3-output/<date> [--repos heap-ntg1,...] [--at-run-commit] [--post-upload] [--rebuild] [--out <dir>]
 # after the first review: every non-pass verdict in <review>/verdicts/*.jsonl -> <review>/packets/verify-batches.json (3 per batch)
 python 2-shared/qa-kit/review/verify.py 3-output/<date> [--review <dir>] [--batch 3]
 # one run

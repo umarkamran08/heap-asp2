@@ -4,7 +4,8 @@
   python fetch_run.py <repo> <run-id> [--owner <registry owner>] [--date YYYY-MM-DD] [--out DIR]
 
 The report job uploads run-<date> (summary, narration, checks, logs, timelines) plus the clips in
-run-<date>-clips-1..N (tools/split_clips.py). Each is downloaded on its own (retried up to 3 times)
+run-<date>-clips-1..N (tools/split_clips.py; the 1.2x narrated clips are in their deliver/), the 1x narrated
+clips in run-<date>-normal-speed and the review packets in run-<date>-review. Each is downloaded on its own (retried up to 3 times)
 and unpacked into DIR (each retried 3 times with a pause; an empty download counts as failed), default 3-output/<date>/runs/<repo>/r<run-id>/run-<date>/: the same folder
 the single run-<date> zip used to give, so packet.py, deliver.py and the briefs read it unchanged.
 A run made before the split (one run-<date> only) downloads the same way.

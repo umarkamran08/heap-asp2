@@ -948,6 +948,7 @@ def main(argv=None):
     ap.add_argument("--clips", help="comma list: only these clips")
     ap.add_argument("--post-upload", action="store_true", help="also flag stale links (links[].filmed older than the take)")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--run-label", help="run id for the cards (default: from the r<id> folder name)")
     a = ap.parse_args(argv)
     run_dir = run_files(a.run_dir)
     os.makedirs(a.out, exist_ok=True)
@@ -959,7 +960,7 @@ def main(argv=None):
         want = set(a.clips.split(","))
         clips = [c for c in clips if c in want]
     m = re.search(r"r(\d+)", a.run_dir.replace("\\", "/").split("/run-")[0].rstrip("/").split("/")[-1])
-    run_label = m.group(1) if m else os.path.basename(os.path.normpath(a.run_dir))
+    run_label = a.run_label or (m.group(1) if m else os.path.basename(os.path.normpath(a.run_dir)))
     res = []
     with cf.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
         futs = {ex.submit(build_clip, c, run_dir, repo, sections, a.out, a.post_upload, run_label, drift): c for c in clips}
