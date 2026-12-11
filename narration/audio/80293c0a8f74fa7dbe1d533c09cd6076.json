@@ -1,0 +1,11 @@
+{
+ "text": "So this line is for browser agents, and your own agent should still be able to call the tool.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 7.181,
+ "file": "80293c0a8f74fa7dbe1d533c09cd6076.mp3",
+ "clip": "AGENTSPEC-vue-15-WebMcp",
+ "at": "evidence",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

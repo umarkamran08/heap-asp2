@@ -71,9 +71,12 @@ async function humanScrollCodeViewport(
     return;
   }
 
-  // Calculate target scrollTop: each line is 22px in height
+  // Calculate target scrollTop: each line is 22px in height (look B's editor: measured)
   // Center the highlighted range in the editor pane
-  const targetScrollTop = Math.max(0, (startLine - 8) * 22);
+  const rowPx = isLookB()
+    ? ((await page.locator(`#ide-view-${viewIdx} .code-line`).first().boundingBox().catch(() => null))?.height ?? 22)
+    : 22;
+  const targetScrollTop = Math.max(0, (startLine - 8) * rowPx);
 
   await page.evaluate(async ({ targetY, idx }) => {
     const viewport = document.querySelector(
@@ -745,13 +748,18 @@ export class RecordingEngine {
     // uneven like a hand on a mouse. Whole selection bounded at ~1.2s.
     const lines = Math.max(1, to - from);
     const stepMs = Math.min(22, Math.max(7, 550 / lines));
-    const bottom = lastVisible ? lastVisible.y + lastVisible.height / 2 : first.y + lines * first.height;
+    let bottom = lastVisible ? lastVisible.y + lastVisible.height / 2 : first.y + lines * first.height;
+    // Look B's editor shows fewer lines: the hand stays inside it and the code scrolls under a long drag.
+    const vpSel = `#ide-view-${idx} .code-viewport`;
+    const vp = isLookB() ? await page.locator(vpSel).boundingBox().catch(() => null) : null;
+    if (vp) bottom = Math.min(bottom, vp.y + vp.height - 20);
     for (let n = from + 1; n <= to; n++) {
       const t = (n - from) / lines;
       const y = first.y + first.height / 2 + (bottom - first.y - first.height / 2) * t;
       const x = first.x + 6 + Math.min(240, (n - from) * 9) + between(-3, 3);
       await page.evaluate(`(function(){var c=document.getElementById('playwright-virtual-mouse');if(c){c.style.left='${x.toFixed(1)}px';c.style.top='${y.toFixed(1)}px';}})()`).catch(() => {});
       await paint(n);
+      if (vp) await page.evaluate(`(function(){var v=document.querySelector('${vpSel}'),r=v&&v.querySelector('.code-line[data-line="${n}"]');if(!r)return;var d=r.getBoundingClientRect().bottom-v.getBoundingClientRect().bottom+12;if(d>0)v.scrollTop+=d;})()`).catch(() => {});
       await sleep(jitter(stepMs, 0.35));
     }
     // Sometimes one line too far, then back up onto the last one.

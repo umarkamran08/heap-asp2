@@ -2,6 +2,7 @@ import { type Page } from 'playwright';
 import { isFast } from './fast';
 import { glideClick } from './glide-click';
 import { mark } from './timeline';
+import { isLookB } from './look';
 import { voiceGate, voiceHasLine, voiceHoldMs } from './voice';
 
 /**
@@ -141,6 +142,8 @@ export function beforeNotepadRan(): boolean {
  */
 export async function beforeNotepad(page: Page): Promise<void> {
   if (!isFlowV2()) return;
+  // Look B (owner, 2026-12-11): the terminal shows only when the script talks about it.
+  if (isLookB() && !voiceHasLine(SERVER_ERROR_MARK)) return;
   if (beforeNote && !ran) {
     ran = true;
     try {

@@ -1,53 +1,39 @@
 {
  "clip": "AGENTSPEC-vue-07-FrontendTools",
+ "mix": "b",
+ "speed": 0.9,
  "segments": [
   {
    "at": "doc",
-   "text": "Ok so I'm on the Frontend Tools page for Agent Spec, the Vue version, and umm, I'm reporting a problem here."
+   "text": "I'm on the Frontend Tools page, Agent Spec on Vue, and I'm reporting an issue."
   },
   {
    "at": "evidence",
-   "text": "The page says the agent picks up the tool by itself, umm, it gets the name and the schema through the runtime connection."
-  },
-  {
-   "at": "evidence#2",
-   "text": "And asking for only sev one incidents should switch the current filter over to sev one."
+   "text": "So this snippet gives the agent a tool to filter the incidents."
   },
   {
    "at": "ide",
-   "text": "Ok so here's my app, uh, the component and the provider you see here are copied straight from the page."
+   "text": "This is my project, so this file has the code from the page,"
   },
   {
    "at": "versions",
-   "text": "And these are the versions it installed today."
+   "text": "and these are the CopilotKit versions I'm on."
   },
   {
    "at": "demo",
-   "text": "Ok, let's run it."
+   "text": "So moving to the demo,"
   },
   {
    "at": "action",
-   "text": "I'm asking it to show only the sev one incidents, so, umm, the filter above the chat should flip to sev one."
-  },
-  {
-   "at": "sent",
-   "text": "Hm, it's thinking."
-  },
-  {
-   "at": "waiting",
-   "text": "Still going."
+   "text": "if I ask it to show only sev one incidents, the current filter should change to sev one."
   },
   {
    "at": "result",
-   "text": "And no, the filter's still on all, it just says it doesn't have an incident list."
-  },
-  {
-   "at": "notepad",
-   "text": "So basically, the page says the agent finds the tool on its own, but the Agent Spec adapter only passes the messages through, so the agent never even sees the filter tool."
+   "text": "Uh, it replies, but as you can see the filter still says all."
   },
   {
    "at": "+",
-   "text": "So yeah, that needs looking at."
+   "text": "The tool never reaches the Agent Spec agent. So please look into this one. Thank you."
   }
  ],
  "page": "frontend-tools"

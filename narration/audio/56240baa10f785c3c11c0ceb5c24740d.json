@@ -1,0 +1,11 @@
+{
+ "text": "if I ask it which workspace I'm in right now, it should say northstar.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.839,
+ "file": "56240baa10f785c3c11c0ceb5c24740d.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "action",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

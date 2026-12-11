@@ -1,0 +1,11 @@
+{
+ "text": "This is the Render Agent State page, Agent Spec on Vue, and I'm reporting an issue. The agent is supposed to share the same state as this canvas.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 11.722,
+ "file": "dc520c9dfbe1ffad4ce83ff19499aa9c.mp3",
+ "clip": "AGENTSPEC-vue-11-SharedStateRendering",
+ "at": "doc",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

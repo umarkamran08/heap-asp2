@@ -1,0 +1,11 @@
+{
+ "text": "if I ask it to draw a simple flowchart in Excalidraw, with three boxes, start, process and end, it should open right in the chat.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 11.206,
+ "file": "928c1c8c1db1dc1cb4a058f94b07f03a.mp3",
+ "clip": "AGENTSPEC-vue-10-McpApps",
+ "at": "action",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

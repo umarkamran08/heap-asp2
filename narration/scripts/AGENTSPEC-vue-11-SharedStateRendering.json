@@ -1,41 +1,35 @@
 {
  "clip": "AGENTSPEC-vue-11-SharedStateRendering",
+ "mix": "b",
+ "speed": 0.9,
  "segments": [
   {
    "at": "doc",
-   "text": "Ok so this is the render agent state in your app page for Agent Spec with Vue, and umm, I'm reporting a problem on this page."
+   "text": "This is the Render Agent State page, Agent Spec on Vue, and I'm reporting an issue. The agent is supposed to share the same state as this canvas."
   },
   {
    "at": "ide",
-   "text": "This is my project, and the canvas and the app you see here are, uh, the exact code from the doc."
+   "text": "This is my project, with the code from the page in it,"
   },
   {
    "at": "versions",
-   "text": "And these are the versions it installed today."
+   "text": "and these are the CopilotKit versions I'm on."
   },
   {
    "at": "demo",
-   "text": "Moving on to the demo, the canvas shows up fine."
+   "text": "So moving to the demo, the canvas shows up fine,"
   },
   {
    "at": "action",
-   "text": "I'm asking the agent to mark the prototype item as done, so, umm, it should flip on the canvas."
-  },
-  {
-   "at": "sent",
-   "text": "Ok, it's working on it."
-  },
-  {
-   "at": "waiting",
-   "text": "Still going."
+   "text": "but if I ask it to mark the prototype item as done, it should change on the canvas."
   },
   {
    "at": "result",
-   "text": "And nothing changes on the canvas, the prototype item never gets marked done."
+   "text": "Uh, as you can see nothing changes, it never gets marked as done."
   },
   {
    "at": "+",
-   "text": "So kindly look into it."
+   "text": "So please look into this one. Thank you."
   }
  ],
  "page": "shared-state-rendering"

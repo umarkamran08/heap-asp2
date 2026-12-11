@@ -7,20 +7,18 @@ const AGENT = { filePath: 'backend/page_langgraph/app.py', startLine: 1, endLine
 
 export const PAGES_INTERACT: PageDefinition[] = [
   {
-    id: 'shared-state-rendering', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Render agent state in your app (Vue)', videoName: 'SharedStateRendering', videoFile: '11-SharedStateRendering',
+    id: 'shared-state-rendering', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Render agent state in your app (Vue)', videoName: 'SharedStateRendering', videoFile: '11-SharedStateRendering',
     docPath: 'shared-state/rendering-in-app', route: '/shared-state-rendering',
     ideFile: `${C}/rendering/Canvas.vue`, startLine: 1, endLine: 53,
-    extraTabs: [{ filePath: `${P}/RenderingInAppApp.vue`, startLine: 1, endLine: 14 }, AGENT],
     prompt: 'Mark the prototype item as done.', // the doc's own check step (FINDINGS.md #4)
     waitAfterPromptMs: 8000,
     // The doc promises the prototype item's data-done flips to true on the canvas.
     expectUi: [{ name: 'prototype-done', selector: 'li[data-done="true"]', text: 'Build a prototype' }],
   },
   {
-    id: 'shared-state-readonly', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Agent Read-Only Context (Vue)', videoName: 'SharedStateReadonly', videoFile: '12-SharedStateReadonly',
+    id: 'shared-state-readonly', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Agent Read-Only Context (Vue)', videoName: 'SharedStateReadonly', videoFile: '12-SharedStateReadonly',
     docPath: 'shared-state/agent-readonly', route: '/shared-state-readonly',
     ideFile: `${C}/readonly/WorkspaceContext.vue`, startLine: 1, endLine: 15,
-    extraTabs: [{ filePath: `${P}/AgentReadonlyApp.vue`, startLine: 1, endLine: 12 }, AGENT],
     prompt: 'Which workspace am I in right now?',
     waitAfterPromptMs: 3000,
   },
@@ -52,10 +50,9 @@ export const PAGES_INTERACT: PageDefinition[] = [
     waitAfterPromptMs: 5000,
   },
   {
-    id: 'webmcp', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'WebMCP (Vue)', videoName: 'WebMcp', videoFile: '15-WebMcp',
+    id: 'webmcp', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'WebMCP (Vue)', videoName: 'WebMcp', videoFile: '15-WebMcp',
     docPath: 'webmcp', route: '/webmcp',
     ideFile: `${C}/webmcp/OrderSearch.vue`, startLine: 1, endLine: 19,
-    extraTabs: [{ filePath: `${P}/WebmcpApp.vue`, startLine: 1, endLine: 13 }],
     prompt: 'Use the searchOrders tool to find my open orders.',
     waitAfterPromptMs: 5000,
   },

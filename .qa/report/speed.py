@@ -8,7 +8,9 @@ The take, timeline, fit, checks and review all stay at 1x; only the delivered (u
                                             A clip that fails is warned about and skipped; exit 0.
 
 Video setpts=PTS/SPEED, audio atempo=SPEED (pitch kept), libx264 crf 20 preset faster yuv420p, aac 160k,
-+faststart. The output must have video and audio and last input/SPEED (within 0.3 s). The output carries
++faststart. --run also cuts a long silent wait for the agent out of look-B demo clips (wait_cut; needs the repo's
+narration/scripts/ under the current directory).
+The output must have video and audio and last input/SPEED, less the cut (within 0.3 s). The output carries
 the marker comment `qa-speed=<SPEED>` (deliver.py adds `src=<source sha256>`); a file that already has one is never sped again.
 """
 import glob, hashlib, json, os, subprocess, sys
@@ -16,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 SPEED = 1.2           # the one delivery factor
 TOLERANCE_S = 0.3     # output duration vs input / SPEED
+WAIT_KEEP_S = 3.0     # seconds kept on each side of a cut wait
 MARKER = f"qa-speed={SPEED}"
 
 
@@ -37,7 +40,30 @@ def is_sped(path):
     return 'qa-speed=' in probe(path)['comment']
 
 
-def speed_copy(src, dst, speed=SPEED, tag=None):
+def wait_cut(run, clip):
+    """(start, end) seconds of the 1x clip to cut: the silent wait between `sent` and `result` of a look-B take
+    (owner, 2026-12-11: get to the problem sooner). Keeps WAIT_KEEP_S after the prompt is sent and before the
+    result line. None when the take is not look B, the wait is short, or the script speaks in between."""
+    try:
+        with open(os.path.join(run, 'videos', clip + '.timeline.json'), encoding='utf8') as f:
+            t = json.load(f)
+        with open(os.path.join('narration', 'scripts', clip + '.json'), encoding='utf8') as f:
+            spoken = [s['at'].split('#')[0] for s in json.load(f)['segments']]
+        at = {}
+        for m in t['marks']:
+            at.setdefault(m['label'], float(m['t']))
+        if (t.get('page') or {}).get('look') != 'b' or 'sent' in spoken or 'waiting' in spoken:
+            return None
+        a, b = at['sent'] + WAIT_KEEP_S, at['result'] - WAIT_KEEP_S
+        # A line that plays inside the wait (an action line running on, a click) is never cut.
+        if any(a - 0.5 < x['t'] < b for x in t['marks'] if x['label'].split('#')[0] in spoken):
+            return None
+        return (a, b) if b - a >= 2 else None
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def speed_copy(src, dst, speed=SPEED, tag=None, cut=None):
     """Write a sped-up copy of the narrated mp4 src to dst and verify it. Returns dst's probe dict.
     `tag` is appended to the marker comment (deliver.py puts the source's sha256 there).
     Raises when src is already sped, has no audio, or the output fails the checks (dst is then removed)."""
@@ -46,10 +72,13 @@ def speed_copy(src, dst, speed=SPEED, tag=None):
         raise RuntimeError(f'{src} is already sped up ({info["comment"]}); not speeding it twice')
     if not (info['video'] and info['audio']):
         raise RuntimeError(f'{src} needs a video and an audio stream (video={info["video"]}, audio={info["audio"]})')
+    keep = f"not(between(t,{cut[0]:.3f},{cut[1]:.3f}))" if cut else ''
+    v = f"select='{keep}',setpts=N/FRAME_RATE/TB," if cut else ''
+    au = f"aselect='{keep}',asetpts=N/SR/TB," if cut else ''
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     tmp = dst + '.part.mp4'
     cmd = ['ffmpeg', '-y', '-v', 'error', '-i', src,
-           '-filter_complex', f'[0:v]setpts=PTS/{speed}[v];[0:a]atempo={speed}[a]', '-map', '[v]', '-map', '[a]',
+           '-filter_complex', f'[0:v]{v}setpts=PTS/{speed}[v];[0:a]{au}atempo={speed}[a]', '-map', '[v]', '-map', '[a]',
            '-c:v', 'libx264', '-crf', '20', '-preset', 'faster', '-pix_fmt', 'yuv420p',
            '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart',
            '-metadata', f'comment=qa-speed={speed}' + (f' {tag}' if tag else ''), tmp]
@@ -58,7 +87,7 @@ def speed_copy(src, dst, speed=SPEED, tag=None):
         if r.returncode != 0:
             raise RuntimeError(f'ffmpeg failed: {r.stderr.strip()[-300:]}')
         out = probe(tmp)
-        want = info['duration'] / speed
+        want = (info['duration'] - (cut[1] - cut[0] if cut else 0)) / speed
         if not (out['video'] and out['audio']):
             raise RuntimeError(f'sped copy lost a stream (video={out["video"]}, audio={out["audio"]})')
         if abs(out['duration'] - want) > TOLERANCE_S:
@@ -85,8 +114,9 @@ def speed_run(run, jobs=2):
     def one(src):
         dst = os.path.join(run, 'deliver', os.path.basename(src)[:-len('.narrated.mp4')] + '.mp4')
         try:
-            out = speed_copy(src, dst, tag=f'src={sha256(src)}')
-            print(f'speed: {dst} ({SPEED}x, {out["duration"]:.2f}s)', flush=True)
+            cut = wait_cut(run, os.path.basename(src)[:-len('.narrated.mp4')])
+            out = speed_copy(src, dst, tag=f'src={sha256(src)}', cut=cut)
+            print(f'speed: {dst} ({SPEED}x, {out["duration"]:.2f}s' + (f', wait cut {cut[1] - cut[0]:.1f}s' if cut else '') + ')', flush=True)
             return True
         except Exception as e:  # the normal-speed clip is still delivered
             print(f'::warning::1.2x copy failed for {os.path.basename(src)}: {e}', flush=True)

@@ -1,53 +1,39 @@
 {
  "clip": "AGENTSPEC-vue-10-McpApps",
+ "mix": "b",
+ "speed": 0.9,
  "segments": [
   {
    "at": "doc",
-   "text": "Ok so this is the MCP Apps page for Agent Spec with Vue, and I'm reporting a problem on this page."
+   "text": "I'm reporting an issue on the MCP Apps page, this is Agent Spec on Vue."
   },
   {
    "at": "evidence",
-   "text": "This is the problem, umm, the page says the runtime adds the MCP Apps middleware to every agent."
-  },
-  {
-   "at": "evidence#2",
-   "text": "And that the tool's UI shows up in the chat as an iframe, but, uh, nothing here covers Agent Spec."
+   "text": "So this snippet connects the runtime to an MCP server, and its apps should open in the chat."
   },
   {
    "at": "ide",
-   "text": "This is my project, and the runtime setup you see here is, umm, the exact code from the doc."
+   "text": "This is my project, so this file has the code from the page,"
   },
   {
    "at": "versions",
-   "text": "And these are the versions it installed today."
+   "text": "and these are the CopilotKit versions I'm on."
   },
   {
    "at": "demo",
-   "text": "Moving on to the demo."
+   "text": "So moving to the demo,"
   },
   {
    "at": "action",
-   "text": "I'm asking it to draw a simple flowchart with Excalidraw, so, umm, the Excalidraw app should open right in the chat."
-  },
-  {
-   "at": "sent",
-   "text": "Ok, let's see."
-  },
-  {
-   "at": "waiting",
-   "text": "Hmm, giving it some time."
+   "text": "if I ask it to draw a simple flowchart in Excalidraw, with three boxes, start, process and end, it should open right in the chat."
   },
   {
    "at": "result",
-   "text": "And no iframe ever shows, the agent just answers in text."
-  },
-  {
-   "at": "notepad",
-   "text": "So basically, the middleware passes the MCP tools along with the run, but the Agent Spec adapter only reads the messages, so uh, the agent never even sees those tools."
+   "text": "Uh, it replies, but as you can see it's only text, the app never shows up."
   },
   {
    "at": "+",
-   "text": "So yeah, this is the issue, kindly fix it."
+   "text": "The Agent Spec agent never gets the tools from that server. So please look into it. Thank you."
   }
  ],
  "page": "mcp-apps"

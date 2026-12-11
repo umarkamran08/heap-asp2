@@ -338,12 +338,8 @@
     "level": 1,
     "evidence": [
      {
-      "text": "Your agent discovers the name, description, and parameter schema through the runtime connection.",
-      "caption": "The Agent Spec adapter never reads the run's tools, so filter_incidents never reaches the model (FINDINGS.md #3)"
-     },
-     {
-      "text": "Ask the agent to show only sev1 incidents.",
-      "caption": "Expected result: \"Current filter\" changes to sev1"
+      "text": "name: \"filter_incidents\",",
+      "caption": "The Agent Spec agent never gets this tool"
      }
     ],
     "note": [
@@ -391,12 +387,8 @@
     "level": 1,
     "evidence": [
      {
-      "text": "CopilotKit sends that schema to the agent when it registers the frontend tool",
-      "caption": "The Agent Spec adapter never reads the run's tools, so show_weather never reaches the model (FINDINGS.md #19)"
-     },
-     {
-      "text": "Ask the agent for the weather in Paris. A weather card with the city, temperature, and condition appears in the chat.",
-      "caption": "Expected result: a weather card in the chat"
+      "text": "name: \"show_weather\",",
+      "caption": "The Agent Spec agent never gets this tool"
      }
     ],
     "note": [
@@ -503,12 +495,8 @@
     "level": 1,
     "evidence": [
      {
-      "text": "The runtime adds the MCP Apps middleware to every registered agent.",
-      "caption": "The MCP tools are added to the run's tools, which the Agent Spec agent ignores (FINDINGS.md #2)"
-     },
-     {
-      "text": "Ask the agent to use a tool from your MCP server. The tool's UI appears in the chat as an iframe.",
-      "caption": "Expected result: an iframe in the chat"
+      "text": "mcpApps: {",
+      "caption": "The MCP tools never reach the Agent Spec agent"
      }
     ],
     "note": [
@@ -828,12 +816,8 @@
     "level": 1,
     "evidence": [
      {
-      "text": "That line is the full integration. Your agent calls the tool as before.",
-      "caption": "The Agent Spec adapter never reads the run's tools, so searchOrders never reaches the model (FINDINGS.md #20)"
-     },
-     {
-      "text": "Any browser agent that supports WebMCP can now call it too, with the same handler.",
-      "caption": "Expected: the CopilotKit agent can call the tool too"
+      "text": "webmcp: true,",
+      "caption": "The Agent Spec agent never gets this tool"
      }
     ],
     "note": [

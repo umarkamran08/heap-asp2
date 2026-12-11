@@ -1,0 +1,11 @@
+{
+ "text": "if I ask what the weather is in Paris, the card should show up.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.375,
+ "file": "f44219063044460f138625059f380a1d.mp3",
+ "clip": "AGENTSPEC-vue-08-ToolBased",
+ "at": "action",
+ "speed": 0.9,
+ "speedVia": "fish"
+}
