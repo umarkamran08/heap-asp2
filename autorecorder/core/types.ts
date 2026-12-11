@@ -156,6 +156,22 @@ export interface PageDefinition {
   look?: 'b';
 
   /**
+   * Look B, full shape: after the demo the hand goes back to the docs tab, shows the evidence marked
+   * `after: 'demo'` (why it breaks) and then the covered pages of a combined failure video (the `also`
+   * segment, which then leaves the doc step). Unset = the covered pages stay in the doc step.
+   */
+  docsAfterDemo?: boolean;
+
+  /**
+   * Look B: CSS selector of the area of the app the voice talks about. The hand points at it while the
+   * `demo` line plays and first thing on the `result` line.
+   */
+  demoFocus?: string;
+
+  /** Look B: show the IDE's terminal panel. Only for a page whose finding shows in the terminal; default closed. */
+  ideTerminal?: boolean;
+
+  /**
    * Shape `doc`: a URL the doc links to for a required piece, opened after the doc so its 404
    * shows (`dead-link` mark, plus a `dead-link` checkpoint ok when it answers HTTP >= 400).
    */

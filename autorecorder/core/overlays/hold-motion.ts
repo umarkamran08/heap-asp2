@@ -31,7 +31,7 @@ const SAFE_JS = `(function (pts, from) {
     for (var e = el, d = 0; e && e !== document.body && e !== document.documentElement && d < 40; e = e.parentElement, d++) {
       var tag = (e.tagName || '').toLowerCase();
       if (tag.indexOf('-') > 0 && /inspector|cpk|copilot.*(dev|inspect)/.test(tag)) return true;
-      if (e.matches && e.matches(SEL)) return true;
+      if (e.matches && e.matches(SEL) && !e.matches('article [role="region"], article [role="tabpanel"]')) return true; // docs code blocks and tab panels take the focus, nothing more
       var cs = getComputedStyle(e);
       if (cs.cursor === 'pointer') return true;
     }
@@ -39,6 +39,7 @@ const SAFE_JS = `(function (pts, from) {
     for (var b = el, k = 0; b && b !== document.body && k < 12; b = b.parentElement, k++) {
       var r = b.getBoundingClientRect();
       if (r.height > 320 || r.width > 1000) break;
+      if (b.matches && b.matches('article pre, article [role="region"]')) break; // a docs code block: its copy button opens nothing
       if (b.querySelector && b.querySelector(SEL)) return true;
     }
     return false;
@@ -111,6 +112,7 @@ async function selectionRect(page: Page): Promise<Rect | null> {
           ? { left: Math.min(box.left, r.left), right: Math.max(box.right, r.right), top: Math.min(box.top, r.top), bottom: Math.max(box.bottom, r.bottom) }
           : { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
       }
+      if (box) box.right = Math.min(box.right, box.left + 800); // one very long line: the hand stays by the block
       return box;
     })
     .catch(() => null);
@@ -183,10 +185,35 @@ export async function holdWithMotion(page: Page, until: number): Promise<void> {
 const ASSISTANT = '.copilotKitAssistantMessage, [data-message-role="assistant"], [data-role="assistant"]';
 const USER = '.copilotKitUserMessage, [data-message-role="user"], [data-role="user"]';
 let focusSelectors: string[] = [];
+let focusLeads = false;
 
-/** Engine: the page's own target region(s) for this take (demo.render, expectUi selectors). */
-export function setDemoFocus(sels: string[]): void {
+/**
+ * Engine: the page's own target region(s) for this take (demoFocus, demo.render, expectUi selectors).
+ * `leads` (the page sets `demoFocus`): a hold starts there, and only then goes to the reply.
+ */
+export function setDemoFocus(sels: string[], leads = false): void {
   focusSelectors = sels.filter(Boolean);
+  focusLeads = leads;
+}
+
+/** Look B: whether this take's page has a `demoFocus` area the hand goes to first. */
+export function demoFocusLeads(): boolean {
+  return isLookB() && focusLeads;
+}
+
+/** Look B, page with `demoFocus`: the hand goes to that area and points along it until `until`. Never throws. */
+export async function pointAtDemoFocus(page: Page, until: number): Promise<void> {
+  if (!demoFocusLeads()) return;
+  try {
+    while (until - Date.now() > 700) {
+      const r = (await demoAreas(page))?.focus;
+      if (!r) return;
+      await readAlong(page, r, until);
+      await sleep(Math.min(400 + idleRand() * 500, Math.max(0, until - Date.now())));
+    }
+  } catch {
+    /* only a hand movement */
+  }
 }
 
 interface Areas {
@@ -291,6 +318,7 @@ async function peekScroll(page: Page, s: NonNullable<Areas['scroll']>, deadline:
  */
 export async function demoHoldMotion(page: Page, until: number): Promise<void> {
   try {
+    if (demoFocusLeads()) await pointAtDemoFocus(page, Date.now() + Math.min(2600, (until - Date.now()) * 0.45));
     while (Date.now() < until) {
       await sleep(Math.min(Math.max(0, until - Date.now()), 250 + idleRand() * 550));
       const deadline = until - 250;

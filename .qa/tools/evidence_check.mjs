@@ -12,6 +12,7 @@
 //        shape: the page config's `shape` (AUTORECORDER §2b; default "full"); level: 2 when the page is in KNOWN_ISSUE, else 1
 //        findingFlow: "v2" for pages on the opt-in v2 finding flow (AUTORECORDER §2c), else null
 //        look: the page config's `look` ("b": no Notepad, even on level 1; v2-marks.json `looks`), else null
+//        docsAfterDemo: look B, the take goes back to the docs after the demo (the "why" and the covered pages)
 //        added: v2 pages only, the number of ADDED / addedText blocks across the page's IDE tabs
 //        covers: how many sameAs pages this page's video covers; sameAs: a covered page's main page (AUTORECORDER §2a)
 //   v2 pages: their narration script must fit the v2 marks (../narrate/v2-marks.json); a page whose
@@ -69,7 +70,7 @@ for (const f of [${files.map((f) => url("actions/" + f)).join(",")}]) {
 }
 const out = cfg.PAGES.map((p) => ({ id: p.id, filename: p.filename, docUrl: p.docUrl,
   demoMayError: !!p.demoMayError, docOnlyAction: !!p.docOnlyAction, evidence: ev[p.id] || [],
-  shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null, look: p.look || null,
+  shape: p.shape || 'full', level: known.has(p.id) ? 2 : 1, findingFlow: p.findingFlow || null, look: p.look || null, docsAfterDemo: p.look === 'b' && p.docsAfterDemo === true,
   added: p.findingFlow === 'v2' && (p.shape || 'full') !== 'doc' ? addedCount(p) : 0,
   covers: ((F.COVERS || {})[p.id] || []).length, sameAs: (F.SAME_AS || {})[p.id] || null }));
 fs.writeFileSync(${JSON.stringify(tmp)}, JSON.stringify(out));
@@ -179,18 +180,19 @@ function v2ScriptIssues(pages) {
     // without one is scrolled past unvoiced (heap-ntg1 gui-from-a2ui, 2026-12-07).
     const addedLines = labels.filter((at) => base(at) === "added").length;
     if (p.added && addedLines < p.added) why.push(`${p.added} ADDED block(s) in the IDE tabs but only ${addedLines} 'added' line(s)`);
-    for (const f of spec.forbidden[lv] || []) if (labels.some((at) => base(at) === f) && !(p.covers && (spec.coveringRequired || []).includes(f))) why.push(`'${f}' line on a ${lv} clip (never marked)`);
+    for (const f of spec.forbidden[lv] || []) if (labels.some((at) => base(at) === f) && !((p.covers || p.docsAfterDemo) && (spec.coveringRequired || []).includes(f))) why.push(`'${f}' line on a ${lv} clip (never marked)`);
     // A combined failure video (AUTORECORDER §2a): the main page's `evidence` lines, then one `also#n` line
-    // per covered page, all before `ide`. A page that covers nothing never shows an `also` segment.
+    // per covered page, all before `ide` (look B `docsAfterDemo`: after `result`). A page that covers nothing
+    // never shows an `also` segment.
     const alsoLines = labels.filter((at) => base(at) === "also");
     if (p.covers) {
       for (const r of spec.coveringRequired || ["also"]) if (!labels.some((at) => base(at) === r)) why.push(`no '${r}' line (the video covers ${p.covers} sameAs page(s))`);
       for (const at of alsoLines) if (Number(at.split("#")[1] || 1) > p.covers) why.push(`line '${at}': only ${p.covers} covered page(s)`);
       if (alsoLines.length && alsoLines.length < p.covers) why.push(`${p.covers} covered pages but only ${alsoLines.length} 'also' line(s)`);
       const ideAt = labels.findIndex((at) => base(at) === "ide");
-      if (ideAt >= 0 && labels.slice(ideAt).some((at) => base(at) === "also")) why.push("'also' line after 'ide' (the covered pages are shown in the doc step)");
+      if (ideAt >= 0 && !p.docsAfterDemo && labels.slice(ideAt).some((at) => base(at) === "also")) why.push("'also' line after 'ide' (the covered pages are shown in the doc step)");
     } else if (alsoLines.length) why.push("'also' line, but no page is sameAs this one (the take shows no covered pages)");
-    const closing = (p.covers && (spec.closingPlusAfterCovering || {})[lv]) || spec.closingPlusAfter[lv];
+    const closing = (p.docsAfterDemo && spec.closingPlusAfterDocs) || (p.covers && (spec.closingPlusAfterCovering || {})[lv]) || spec.closingPlusAfter[lv];
     const lastAnchor = [...segs].reverse().find((x) => x.at !== "+")?.at;
     if (segs[segs.length - 1].at !== "+" || ![].concat(closing).includes(base(lastAnchor || "")))
       why.push(`the closing line must be a '+' after '${closing}'`);

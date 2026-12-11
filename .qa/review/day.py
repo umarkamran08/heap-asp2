@@ -83,6 +83,9 @@ def localise(run, repo_dir, out):
 
     for c in j["clips"]:
         c["dig_in"] = {k: full(k, v) for k, v in (c.get("dig_in") or {}).items()}
+        # A ❌/⚠️ clip's video is the 1x narrated mp4: here only when the run kept it (keep_1x, fetch_run.py --with-1x).
+        if c["dig_in"].get("video") and not os.path.exists(c["dig_in"]["video"]):
+            c["dig_in"]["video"] = None
     with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f:
         json.dump(j, f, ensure_ascii=False, indent=1)
     return True

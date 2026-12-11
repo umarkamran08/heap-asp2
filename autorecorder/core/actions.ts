@@ -11,7 +11,7 @@ import { SURFACE_SELECTOR, checkpoint, logAction, mark, probeText } from './time
 import { voiceGate, voiceHoldMs } from './voice';
 import { isFlowV2, v2WaitingTick } from './finding-flow';
 import { isLookB } from './look';
-import { demoHoldMotion } from './overlays/hold-motion';
+import { demoFocusLeads, demoHoldMotion } from './overlays/hold-motion';
 import {
   type ActionContext,
   type DemoCheck,
@@ -376,7 +376,9 @@ async function waitForReply(
   // Step 3: Glide cursor smoothly to the finished response message
   const assistantLocator = page.locator(messageSelector).last();
 
-  if (await assistantLocator.isVisible({ timeout: 3000 }).catch(() => false)) {
+  if (demoFocusLeads()) {
+    // Look B, page with `demoFocus`: the result hold below starts on that area, then goes to the reply.
+  } else if (await assistantLocator.isVisible({ timeout: 3000 }).catch(() => false)) {
     const abBox = await assistantLocator.boundingBox();
     if (abBox) {
       console.log(

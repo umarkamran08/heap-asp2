@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Download one daily CI run's artifacts in parallel and unpack them into one run folder.
 
-  python fetch_run.py <repo> <run-id> [--owner <registry owner>] [--date YYYY-MM-DD] [--out DIR]
+  python fetch_run.py <repo> <run-id> [--owner <registry owner>] [--date YYYY-MM-DD] [--out DIR] [--with-1x]
 
 The report job uploads run-<date> (summary, narration, checks, logs, timelines) plus the clips in
-run-<date>-clips-1..N (tools/split_clips.py; the 1.2x narrated clips are in their deliver/), the 1x narrated
-clips in run-<date>-normal-speed and the review packets in run-<date>-review. Each is downloaded on its own (retried up to 3 times)
+run-<date>-clips-1..N (tools/split_clips.py; the finished 1.2x failure videos, badged and named, are in their
+deliver/ with names.json), the review packets in run-<date>-review and, only when dispatched with keep_1x, the 1x
+narrated clips in run-<date>-normal-speed. That one is skipped unless --with-1x (a ❌/⚠️ clip's review `video`
+dig-in path is the 1x file); one that was never uploaded is not reported as missing. Each is downloaded on its own (retried up to 3 times)
 and unpacked into DIR (each retried 3 times with a pause; an empty download counts as failed), default 3-output/<date>/runs/<repo>/r<run-id>/run-<date>/: the same folder
 the single run-<date> zip used to give, so packet.py, deliver.py and the briefs read it unchanged.
 A run made before the split (one run-<date> only) downloads the same way.
@@ -35,6 +37,8 @@ def main():
     ap.add_argument("--owner", default=json.load(open(Path(__file__).resolve().parents[3] / "registry.json", encoding="utf-8"))["owner"])
     ap.add_argument("--date", help="default: from the run-<date> artifact name")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--with-1x", dest="with_1x", action="store_true",
+                    help="also fetch run-<date>-normal-speed (the 1x narrated clips), when the run kept them")
     a = ap.parse_args()
     full = f"{a.owner}/{a.repo}"
     for attempt in range(3):  # the listing can hit a network error too
@@ -48,6 +52,11 @@ def main():
     if not arts:
         sys.exit("no unexpired run-<date> artifacts in this run")
     date = a.date or min(arts, key=lambda x: len(x["name"]))["name"][4:14]
+    if not a.with_1x:
+        for x in arts:
+            if x["name"].endswith("-normal-speed"):
+                print(f"{x['name']}: skipped (1x copies; --with-1x to fetch)")
+        arts = [x for x in arts if not x["name"].endswith("-normal-speed")]
     out = a.out or WS / "3-output" / date / "runs" / a.repo / f"r{a.run_id}" / f"run-{date}"
     out.mkdir(parents=True, exist_ok=True)
     done_p = out / ".fetched.json"

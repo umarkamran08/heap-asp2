@@ -11,7 +11,7 @@ Edit nothing. Per clip:
 
 1. **Full log.** Read the events in the demo window (from the `demo` mark to `notepad` / `failure` / `end`): `ui` lines (what was in the page, when), `click`, `step` (`prompt-sent`, `run-error`, `reply-finished`), `checkpoint`, console errors, failed `network`. Read the `.error.log` Recorder verdict if there is one.
 2. **What the page promises.** From the card's finding and the config block: which route opened, what prompt was sent, which UI the page should produce. Wiring the harness adds (headers, pickers, debug lines) is not the feature.
-3. **Frames.** The sheets, the keyframes in `frames`, and as many extra frames as you need (`ffmpeg -ss <t> -i <video> -frames:v 1 -vf scale=1280:-2 <scratch>/x<t>.jpg`) around each deciding time.
+3. **Frames.** The sheets, the keyframes in `frames`, and as many extra frames as you need (`ffmpeg -ss <t> -i <video> -frames:v 1 -vf scale=1280:-2 <scratch>/x<t>.jpg`) around each deciding time. `video` null (a ❌/⚠️ clip whose run kept no 1x files): say so if the decision needs more frames; the 1x file comes with a `keep_1x` run and `fetch_run.py --with-1x`.
 4. **Decide.** `confirmed: true` only when log and frames agree with the first verdict:
    - `new_failure` on a ✅ page: the promised effect is missing from the log **and** from every frame. Logged but not visible (off-screen, zero size) → not confirmed.
    - `finding_changed` / `finding_resolved` / `status_mismatch`: the demo shows the new error, the working feature, or the wrong status as claimed.

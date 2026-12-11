@@ -11,7 +11,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | QA-RULES | QA-RULES §4. Ports | [CORE.md](CORE.md) |
 | QA-RULES | QA-RULES §5. FINDINGS.md | [packs/build.md](packs/build.md) |
 | QA-RULES | QA-RULES §6. Approval | [packs/build.md](packs/build.md) |
-| QA-RULES | QA-RULES §7. Temperature-only failures | [packs/build.md](packs/build.md) |
+| QA-RULES | QA-RULES §7a. Failures that depend on our own choices | [packs/build.md](packs/build.md) |
 | QA-RULES | QA-RULES §8. Status criteria (be strict) | [CORE.md](CORE.md) |
 | QA-RULES | QA-RULES §8a. Report as little as possible: 4 levels | [CORE.md](CORE.md) |
 | QA-RULES | QA-RULES §8b. Quickstart blocks the whole framework | [packs/build.md](packs/build.md) |
@@ -24,10 +24,10 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | AUTORECORDER | AUTORECORDER §2. Finding clips (❌ / ⚠️ pages) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §2a. One clip for several pages with the same error | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §2b. Clip shape by failure type | [packs/clip.md](packs/clip.md) |
-| AUTORECORDER | AUTORECORDER §2c. v2 finding flow (opt-in trial) | [packs/clip.md](packs/clip.md) |
+| AUTORECORDER | AUTORECORDER §2c. v2 finding flow (default for finding clips) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §3. Working clips (✅ pages) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §4. Timeline marks | [packs/clip.md](packs/clip.md) |
-| AUTORECORDER | AUTORECORDER §5. Reference implementation (copy when porting) | [packs/clip.md](packs/clip.md) |
+| AUTORECORDER | AUTORECORDER §5. Master core | [packs/clip.md](packs/clip.md) |
 | VOICE | (intro) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §1. Voice | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §2. What may be public | [packs/voice.md](packs/voice.md) |
@@ -37,7 +37,8 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | VOICE | VOICE §5a. Short script (level 2: already reported) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §5c. Doc-only and doc-terminal clips (AUTORECORDER §2b shapes A and B) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §5b. Worked example (Google ADK React, Components page) | [packs/voice.md](packs/voice.md) |
-| VOICE | VOICE §5d. Scripts for the v2 finding flow (opt-in trial) | [packs/voice.md](packs/voice.md) |
+| VOICE | VOICE §5d. Scripts for the v2 finding flow | [packs/voice.md](packs/voice.md) |
+| VOICE | VOICE §5e. Scripts for look B (AUTORECORDER §2c) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §6. Reuse | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §7. Review and checks before handing a clip over | [packs/voice.md](packs/voice.md) |
 | REPORT | (intro) | [packs/report.md](packs/report.md) |
@@ -55,7 +56,6 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | REVIEW | REVIEW §5. What to flag | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §6. Verdict per clip (first match wins) | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §7. Output | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §8. Calibration (2026-11-07) | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §9. Acting on the verdicts | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §10. Packet review (logs first, then key frames) | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §11. Every clip reviewed, second-agent verify | [packs/review.md](packs/review.md) |
@@ -67,6 +67,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | DRIFT | DRIFT §5. Unpredictable pages | [packs/drift.md](packs/drift.md) |
 | WORKFLOW | (intro: which flow when) | [CORE.md](CORE.md) |
 | WORKFLOW | WORKFLOW repos. One GitHub repo per framework, improvements ported by hand | [CORE.md](CORE.md) |
+| WORKFLOW | WORKFLOW port. Porting an improvement by hand | [flows/port.md](flows/port.md) |
 | WORKFLOW | WORKFLOW permissions. Standing permissions | [CORE.md](CORE.md) |
 | WORKFLOW | Flow A. New framework (no harness yet) | [flows/new-framework.md](flows/new-framework.md) |
 | WORKFLOW | Flow B. Testing day (existing framework) | [flows/testing-day.md](flows/testing-day.md) |

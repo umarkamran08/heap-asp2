@@ -12,7 +12,11 @@ Usage:
 - Only clips that still need upload (no Loom URL) are copied, unless --all. The manifest lists every clip.
 - --only-approved: only pages whose review.verdict is "approved"; any paths given are added to the assignments.
 - Dry run by default (prints the plan, writes nothing except --manifest-out). --apply copies and writes manifest.json.
-- CI's 1.2x copy (<run>/deliver/<clip>.mp4, report job) of the chosen source is delivered as is, whatever the look.
+- CI's finished failure video (<run>/deliver/: 1.2x, Loom badge, delivery name "<framework><ui> <page> error.mp4",
+  mapped back to the clip id by <run>/deliver/names.json; <clip>.mp4 when its badge or name step failed) is
+  delivered as is, whatever the look, under the same file name; --apply merges those names into
+  3-output/<date>/deliver/names.json. A CI copy without the badge is flagged in the listing (speedNote).
+  With the default fetch (no 1x files) it is the only source of a ❌/⚠️ clip.
 - Speed (speed.py), when CI made none: a ❌/⚠️ clip of a look-B page (its timeline's `page.look` is "b"; the timeline is looked up
   next to the source, in its run's videos/, or in a --from dir or its videos/) is delivered sped up (speed.SPEED,
   1.2x) under the same file name; its manifest entry gets `"speed": 1.2`. No timeline found: delivered at 1x, and
@@ -50,8 +54,8 @@ def find(clip, dirs, narrated=False):
     names += [os.path.join(d, 'narration', clip + '.narrated.mp4') for d in dirs]
     names += [os.path.join(d, clip + ext) for ext in ('.mp4', '.webm') for d in dirs]
     # last: the 1.2x copy CI made (<run>/deliver/), when the normal-speed file was not downloaded
-    names += [os.path.join(x, 'deliver', clip + '.mp4') for d in dirs for x in (d, os.path.dirname(os.path.abspath(d)))
-              if narrated]
+    names += [p for d in dirs for x in (d, os.path.dirname(os.path.abspath(d))) if narrated
+              for p in speedmod.delivered(os.path.join(x, 'deliver'), clip)]
     hits = [p for p in names if os.path.isfile(p)]
     if narrated:
         hits = [p for p in hits if p.endswith('.narrated.mp4') or has_audio(p)]
@@ -75,10 +79,23 @@ def ci_sped(clip, src, sha):
     source's sha256), or None. A clip re-mixed locally has another sha256, so it is sped here again."""
     sd = os.path.dirname(src)
     for d in (sd, os.path.dirname(sd)):
-        p = os.path.join(d, 'deliver', clip + '.mp4')
-        if os.path.isfile(p) and os.path.abspath(p) != os.path.abspath(src) and f'src={sha}' in speedmod.probe(p)['comment']:
-            return p
+        for p in speedmod.delivered(os.path.join(d, 'deliver'), clip):
+            if os.path.abspath(p) != os.path.abspath(src) and f'src={sha}' in speedmod.probe(p)['comment']:
+                return p
     return None
+
+
+def delivery_name(path, clip):
+    """The file's own name when CI's names.json (next to it) maps it to this clip (a finished failure video), else None."""
+    try:
+        names = load(os.path.join(os.path.dirname(path), 'names.json'))
+    except Exception:
+        return None
+    return os.path.basename(path) if (names or {}).get(os.path.basename(path)) == clip else None
+
+
+def badge_note(path):
+    return '' if 'loom-badge' in speedmod.probe(path)['comment'] else '; no Loom badge yet (loom_badge.py, then names.py)'
 
 
 def speed_plan(e, clip, src, dirs):
@@ -135,10 +152,12 @@ def main():
             if src and p.get('status') in ('❌', '⚠️') and src.endswith('.mp4'):
                 twin = ci_sped(clip, src, e['sha256'])
                 if twin:
-                    e.update(source=os.path.relpath(twin, WS).replace('\\', '/'), sha256=sha256(twin), file=clip + '.mp4',
-                             speed=speedmod.SPEED, speedNote='1.2x copy made by CI')
+                    e.update(source=os.path.relpath(twin, WS).replace('\\', '/'), sha256=sha256(twin),
+                             file=delivery_name(twin, clip) or clip + '.mp4',
+                             speed=speedmod.SPEED, speedNote='1.2x copy made by CI' + badge_note(twin))
                 elif speedmod.is_sped(src):
-                    e.update(speed=speedmod.SPEED, speedNote='source already sped up: copied as is')
+                    e.update(speed=speedmod.SPEED, file=delivery_name(src, clip) or e['file'],
+                             speedNote='source already sped up: copied as is' + badge_note(src))
                 else:
                     speed_plan(e, clip, src, args.dirs)
             entries.append(e)
@@ -175,6 +194,12 @@ def main():
             if os.path.exists(target) and sha256(target) == e['sha256']:
                 continue
             shutil.copy2(src, target)
+    named = {e['file']: e['clip'] for e in entries if e['copy'] and e['file'] and not e['file'].startswith(e['clip'] + '.')}
+    if named:  # delivery name -> clip id, for matching Loom titles back to pages (loom-match.md)
+        np_ = os.path.join(dest, 'names.json')
+        old = load(np_) if os.path.exists(np_) else {}
+        with open(np_, 'w', encoding='utf8') as f:
+            json.dump({**old, **named}, f, ensure_ascii=False, indent=1)
     with open(os.path.join(dest, 'manifest.json'), 'w', encoding='utf8') as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
     print(f'copied {n_copy} files, wrote {manifest["dest"]}/manifest.json')

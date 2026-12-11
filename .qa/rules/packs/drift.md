@@ -33,7 +33,7 @@ Manual dispatch inputs: `ignore_drift` (record held pages anyway: only to reprod
 | Prose on a ⚠️/❌ page (LOW) | Yes | Is the evidence text we drag-select still there? Changed → update `FINDING_EVIDENCE` and the narration lines probe, re-record. Gone because the doc now explains the step → is the finding fixed? |
 | Code snippet changed (HIGH) | Yes | Copy the new code verbatim into the harness, probe, compare with the current status. Same result → re-record. Different → resolved / new finding. |
 | Install command or package list changed (`install`) | Yes | Install exactly what the doc says now (add/remove packages, version spec). A package that won't install is a level-1 finding. |
-| Model or agent config changed (model id, `modelKwargs`, temperature) | Yes | Update the agent file verbatim. Temperature-only failures: QA-RULES §7. |
+| Model or agent config changed (model id, `modelKwargs`, temperature) | Yes | Update the agent file verbatim. A failure that may come from our own model choice: QA-RULES §7a. |
 | New step or prerequisite (env var, file, command) | Yes | Add it to the harness as the doc says. If it needs guesswork → level-1 finding. |
 | Step or snippet removed | Yes | Remove it from the harness. If the page now misses a piece the reader needs → finding. |
 | The change fixes our finding | Yes | Probe. Works → ✅ "now working", the finding closes, plain clip, no narration. |
@@ -48,14 +48,14 @@ Manual dispatch inputs: `ignore_drift` (record held pages anyway: only to reprod
 | New page in the sidebar or newly linked ("New pages to decide") | Not recorded yet | Same as above. If the owner decides to skip it, `--sync-nav` so it stops showing. |
 | Sidebar page renamed or moved to another group | No | Update the report's grouping rows / page label. |
 | Dead link (in-section link → 404) | No | Minor note in FINDINGS.md (level 3/4); not a blocker unless the reader needs that page to finish the steps. |
-| Quickstart changed in a repo with `quickstartBlocked` (QA-RULES 8b) | Yes (it's the only page CI records and drift-checks there) | Probe the new quickstart. Still no usable setup → keep the flag, update its clip. Usable now → remove `quickstartBlocked`, then run the whole framework again: `drift.mjs --out=drift` on every page (snapshots may be stale), update the harness for each drifted page, probe, record `scope=all`, upload, rebuild the report. |
+| Quickstart changed in a repo with `quickstartBlocked` (QA-RULES §8b) | Yes | Probe the new quickstart. Still no usable setup → keep the flag. Usable now → remove `quickstartBlocked` (every page is already filmed, so nothing else changes). |
 | Docs site unreachable / page fetch error | No | Recorded on the old snapshot; summary says "drift unknown". Check it by hand next day if it repeats. |
 | Sidebar baseline missing | No | Run `drift.mjs --sync-nav` locally and commit. |
 
 ## DRIFT §4. Versions
 | Versions report says | What to do |
 |---|---|
-| A package changed since the committed lockfile (e.g. `@copilotkit/runtime` 1.86.0 → 1.87.1) | All pages were recorded on it. Review as usual; a status change is a finding or a "now working". After review, commit the `resolved/` lockfiles (and the CI `package.json` / `pyproject.toml` when CopilotKit/AG-UI went past the range) from the run artifact and update the `Stack:` line in FINDINGS.md and `assignment.json` `versions` / `testedContext`. |
+| A package changed since the committed lockfile (e.g. `@copilotkit/runtime` 1.86.0 → 1.87.1) | All pages were recorded on it. Review as usual; a status change is a finding or a "now working". After review, commit the `resolved/` lockfiles (and the CI `package.json` / `pyproject.toml` when CopilotKit/AG-UI went past the range) from the run artifact and update the `Stack:` line in FINDINGS.md and `assignment.json` `versions`. |
 | **CopilotKit / AG-UI behind latest** (only when another package exact-pins it, e.g. `@copilotkit/angular` pinning `@copilotkit/core`) | Say so in the review; that is what a reader gets today too. Not a finding by itself. |
 | **Other dependency behind npm latest** (range blocks it: new major, `^0.0.x`, an exact pin from a scaffold like `next 16.4.5`) | A reader starting today gets the newer one. If the doc's install command has no version → owner decides on bumping the range (reviewed edit to package.json, never CI). If the doc pins the version → keep it. |
 | A dir failed to re-resolve ("Not recorded: could not install latest") | The run recorded nothing (DRIFT §1). Resolve the cause from the error in the summary: often a peer-dependency clash or an npm bug in the new release (could itself be a finding if the doc's install fails the same way). A range bump is the owner's decision (reviewed edit to package.json / pyproject.toml, never CI). Then rerun. `use_lockfile` records on the committed lockfiles only when the owner asks for it. |

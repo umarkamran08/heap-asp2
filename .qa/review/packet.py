@@ -267,7 +267,7 @@ def demo_window(marks, dur):
     a = next((m["t"] for m in marks if m["label"] == "demo"), None)
     if a is None:
         return None
-    b = next((m["t"] for m in marks if m["t"] > a and m["label"] in ("notepad", "failure", "end", "notepad-closed")), dur)
+    b = next((m["t"] for m in marks if m["t"] > a and m["label"] in ("doc", "notepad", "failure", "end", "notepad-closed")), dur)  # doc: back to the docs (docsAfterDemo)
     return a, b
 
 
@@ -917,6 +917,12 @@ def build_clip(clip, run_dir, repo, sections, out_dir, post_upload, run_label, d
         L.append(f"- {fmt_t(t)} {k}{' x' + str(cnt) if cnt > 1 else ''}: {txt[:180]}")
     if not errs:
         L.append("- none")
+    # QA-RULES §1: the Next.js issues pill is closed on camera; what it listed is judged like any other error.
+    nx = [e for e in events if e.get("kind") == "next-issue"]
+    if nx:
+        L.append(f"## Next.js issues (pill '{nx[0].get('pill') or '?'}' closed by the recorder)")
+        for e in nx[:3]:
+            L.append(f"- {fmt_t(e.get('t', 0))} {str(e.get('text', ''))[:160]}")
     v = verdict_of(errlog)
     if v:
         L.append(f"## Recorder verdict (.error.log, not on camera)\n{v}")

@@ -22,6 +22,7 @@ env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: utf-8
   UV_PYTHON_DOWNLOADS: never
+  KEEP_1X: 'false'   # 'true': the 1x mixes are uploaded too (win_film.py KEEP_1X)
 
 jobs:
   film:
@@ -34,7 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         include:   # pages: <page id>:<clip>
-          - {shard: 1, pages: "shared-state-readonly:AGENTSPEC-vue-12-SharedStateReadonly"}
+          - {shard: 1, pages: "frontend-tools:AGENTSPEC-vue-07-FrontendTools tool-based:AGENTSPEC-vue-08-ToolBased mcp-apps:AGENTSPEC-vue-10-McpApps"}
+          - {shard: 2, pages: "shared-state-rendering:AGENTSPEC-vue-11-SharedStateRendering shared-state-readonly:AGENTSPEC-vue-12-SharedStateReadonly webmcp:AGENTSPEC-vue-15-WebMcp"}
     env:
       PAGES: ${{ matrix.pages }}
     steps:
@@ -228,6 +230,29 @@ jobs:
           if [ -n "$bad" ]; then exit 1; fi
           exit 0
 
+      - name: Loom badge on the 1.2x clips, then their delivery names
+        if: ${{ !cancelled() && steps.film.outcome != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set +e
+          shopt -s nullglob
+          sped=(out/*.1.2x.mp4)
+          if [ ${#sped[@]} -eq 0 ]; then echo "::warning::no 1.2x clip to finish"; exit 0; fi
+          for i in 1 2 3; do python -m pip install --quiet pillow && break; sleep 10; done
+          # Order: 1.2x (above) -> badge (its timer runs on the 1.2x clip) -> delivery name (names.json -> clip id).
+          python .qa/report/loom_badge.py "${sped[@]}"
+          python .qa/report/names.py out
+          # 1.2x only unless KEEP_1X: the 1x mix of a clip that has its 1.2x copy leaves the clips artifact.
+          mkdir -p out-1x
+          for pc in $PAGES; do
+            clip=${pc#*:}
+            if [ -f "out/$clip.mp4" ] && { [ -f "out/$clip.1.2x.mp4" ] || grep -q "\"$clip\"" out/names.json; }; then
+              mv "out/$clip.mp4" out-1x/
+            fi
+          done
+          exit 0
+
       - name: No key may be in the public artifacts
         id: keyscan
         if: always()
@@ -238,7 +263,7 @@ jobs:
           # A secret may hold several comma-separated keys: each one is searched for.
           keys=$(printf '%s\n' "$SCAN_CPK_INTELLIGENCE_API_KEY" "$SCAN_OPENAI_API_KEY" | tr -d '\r' | tr ',; \t' '\n\n\n\n' | awk 'length >= 12')
           if [ -z "$keys" ]; then echo "::error::key scan: no secret is readable; nothing is uploaded"; exit 1; fi
-          for d in out logs ci-logs autorecorder/videos; do
+          for d in out out-1x logs ci-logs autorecorder/videos; do
             [ -d "$d" ] || continue
             rc=0
             printf '%s\n' "$keys" | grep -arqF -f - "$d" || rc=$?
@@ -253,6 +278,16 @@ jobs:
           name: windows-clips-${{ matrix.shard }}
           path: out/
           if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+
+      - name: Upload the 1x mixes (KEEP_1X only)
+        if: always() && steps.keyscan.outputs.clean == 'yes' && env.KEEP_1X == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-clips-1x-${{ matrix.shard }}
+          path: out-1x/
+          if-no-files-found: ignore
           retention-days: 7
           compression-level: 0
 

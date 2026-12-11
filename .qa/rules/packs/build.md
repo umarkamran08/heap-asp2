@@ -33,12 +33,12 @@ Never use a full humanized take to find out what a page does.
 - Every finding still needs evidence (probe result, error text, frame) and follows QA-RULES §5 and §8a. When genuinely unsure between levels, pick by QA-RULES §8a and say so in the summary.
 - CI never writes findings (no LLM in CI).
 
-## QA-RULES §7. Temperature-only failures
-When a page's published agent fails **only** because of a `temperature` value the model rejects (e.g. `temperature: 0` / `0.4` on `gpt-5-mini`):
-- Record the clip **working** on a harness copy of the agent with `temperature` removed (`FIX` comment on that line).
-- Highlight the temperature line on the doc, then a short casual Notepad note ("temp issue").
-- Report row: ✅ with a short note. The original failing clip may be linked as "Issue + Fix ( Backend Code)".
-- Any other defect on the page still follows QA-RULES §1 and §8.
+## QA-RULES §7a. Failures that depend on our own choices
+Where the doc leaves a choice open (which model, whether thinking/reasoning is on, a provider, a config value or option it doesn't name), the harness had to pick one. A failure that may come from that pick is not yet a finding.
+- Before marking ❌/⚠️, retry with the setting most favourable to the doc: the model or option the doc names or implies (e.g. a thinking/reasoning model with thinking turned on for a reasoning page), else the framework's documented default. Mark that line `HARNESS` and record which setting was used.
+- Works with that setting → ✅. If the page never says which setting is needed and a reader would plausibly pick one that fails, add a level 3 `Note:` (QA-RULES §8a), not ❌.
+- Still fails with the most favourable setting → a real finding; the finding and the video say which setting was used.
+- Runs needed: QA-RULES §8a, like any status. Paid takes follow the usual CI limits.
 
 ## QA-RULES §8b. Quickstart blocks the whole framework
 When a framework's quickstart is a **complete block** (level 1: no usable setup for that frontend, e.g. the Vue quickstart is the React landing page with no Vue steps):

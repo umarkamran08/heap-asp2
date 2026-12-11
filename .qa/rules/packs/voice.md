@@ -27,6 +27,7 @@ Applies to every clip that reports a broken doc page: level 1 (blocker, full scr
 - `evidence` sits inside the `doc` segment, so the `doc` line's slot ends at the first `evidence` mark, not at `ide`. A `+` line shares its slot with the line before it.
 - The recorder waits for each line to finish before the next narrated mark (`voiceGate`), so a line can't overlap it. Still keep lines short: a long line only makes the clip wait. Size each line at **~2.5 words/second** of its slot (`narrate.py fit` prints `targetWords` per line).
 - Gaps between lines are allowed (the fit check reports them but never flags them).
+- Avoid big silences when writing the script (size each line to cover the movement after it), never by cutting the finished video: a cut makes the hand and scroll jump, puts the timeline, checks and review frames out of step, can break the room tone or clip a line, and means redoing the badge. Short leftover pauses stay. Only the long agent wait in demos is cut (`speed.py`).
 - A line whose mark is missing in the take is dropped from the mix (`<clip>.fit.json`: `dropped: no mark`), never played over another segment. So hang the closing `+` line on `result`, never on `waiting` (which only fires on a slow reply).
 
 Demo marks the voice can follow (emitted by the standard flows: `sendPrompt` / `waitForAgentResponseCompletion` on web, `runAndroidChat` on React Native; a page action of its own may emit none, and a React Native page with no prompt has no `action#2`, so check the latest timeline):
@@ -36,7 +37,7 @@ Demo marks the voice can follow (emitted by the standard flows: `sendPrompt` / `
 | `demo` | the demo segment starts; the app is still loading |
 | `action` | web: right before the prompt is typed. React Native: the engine's own `action` comes first, so the prompt line is **`action#2`** (fires when the prompt is pasted) |
 | `sent` | right after the prompt went out (`sent#2` for a second prompt) |
-| `waiting` | React Native only: once, ~8 s after the send, only while the screen still looks the same (optional line; dropped when the reply is quick) |
+| `waiting` | Once, only while no reply is on screen (optional line; dropped when the reply is quick): ~7 s after the send on the v2 flow, web and React Native (AUTORECORDER §2c, plus an optional `waiting#2`); on the old flow React Native only, ~8 s |
 | `result` | the reply has been judged: finished, given up on, or never came (`result#2` for a second prompt). On React Native, and on web when no reply came, the demo stays on screen until the `result` line and its `+` lines end; on a web reply that finished, only the reading pause follows |
 
 Finding clip shape, ~7-9 lines (level 1; level 2 in VOICE §5a):
@@ -75,7 +76,7 @@ Finding clip shape, ~7-9 lines (level 1; level 2 in VOICE §5a):
    - "So, umm, worth a look when you get a chance."
    - "That's it for this page, it needs a fix."
 7. Style: casual, short sentences, natural fillers ("ok so", "basically", "yeah"), plus **a few "umm" / "uh" / "ahh"** (one or two per segment, at natural hesitation points, not every sentence). Don't over-explain. Spell out what TTS would misread ("example dot com").
-8. **Also lines (`also`, `also#2` …, combined failure video, AUTORECORDER §2a; owner 2026-12-10):** exactly one short line per covered page (~3-5 s, names only is fine for repeats), on its own `also#n` mark in the doc step: it starts as the hand goes to that page's sidebar link and plays through the highlight ("Same on catalogs, the agent never gets the components"). True whatever the demo shows later; no reasons beyond the main page's. The doc step before it explains the main page's problem in detail, one `evidence` line per highlight (what is wrong and why it breaks, ~35 s in all), and the `result` lines say the covered pages fail for the same reason.
+8. **Also lines (`also`, `also#2` …, combined failure video, AUTORECORDER §2a; owner 2026-12-10):** exactly one short line per covered page (~3-5 s, names only is fine for repeats), on its own `also#n` mark in the doc step: it starts as the hand goes to that page's sidebar link and plays through the highlight ("Same on catalogs, the agent never gets the components"). True whatever the demo shows later; no reasons beyond the main page's. On look B the line starts when its page opens (the hand goes to the sidebar under the end of the line before), and a `+` after the last `evidence` can introduce the covered pages. On a look-B `docsAfterDemo` page these lines come after `result`: the demo first, then the `evidence#n` line with the reason, an optional `+` that introduces the covered pages, the `also` lines, and the closing `+`. Otherwise the doc step before it explains the main page's problem in detail, one `evidence` line per highlight (what is wrong and why it breaks, ~35 s in all), and the `result` lines say the covered pages fail for the same reason.
 
 ## VOICE §5a. Short script (level 2: already reported)
 The clip is doc → IDE → demo and ends there: no evidence highlight, no Notepad (a page whose video covers `sameAs` pages does have evidence and `also` lines, rule 8). About 6-7 lines: `doc` (page + framework, rule 1, no evidence line), `ide` (+ `added` lines when the clip shows added code, rule 3), `versions` (optional, short), `demo`, `action` (`action#2` on React Native), `sent` or `waiting`, `result` (same problem as the report row, in one or two sentences), then `+` with the close (rule 6). No reasons or root-cause explaining: the team already reported it.
@@ -83,17 +84,17 @@ The clip is doc → IDE → demo and ends there: no evidence highlight, no Notep
 ## VOICE §5c. Doc-only and doc-terminal clips (AUTORECORDER §2b shapes A and B)
 About 4-6 lines: `doc` (page + framework, a problem on it), one `evidence` line per highlight saying what is missing or wrong there, then the reason the page can't work as written (`evidence +`). A `dead-link` line (shape A with `docLink`) says the link the page points to is dead. Shape B adds a `terminal` line on the error, in general terms. Level 1 continues with `notepad` (recap) and `+` (close); level 2 closes on the last line before. Never mention VS Code, "my project" or running the app.
 
-## VOICE §5d. Scripts for the v2 finding flow (opt-in trial)
-Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and style as VOICE §4-§7: casual, a few "umm"/"uh", no version numbers, no timing-specific lines. What changes is how each line is sized: **it has to cover the movement or wait that follows its mark**. The video waits for the voice, never the reverse. Short natural pauses (≤ 1-2 s) are fine. More than 4 s of silence outside the agent wait fails the take.
+## VOICE §5d. Scripts for the v2 finding flow
+For pages on the v2 flow (AUTORECORDER §2c: look B or `findingFlow: 'v2'`). Same voice and style as VOICE §4-§7: casual, a few "umm"/"uh", no version numbers, no timing-specific lines. What changes is how each line is sized: **it has to cover the movement or wait that follows its mark**. The video waits for the voice, never the reverse. Short natural pauses (≤ 1-2 s) are fine. More than 4 s of silence outside the agent wait fails the take.
 
 - `doc`: covers the doc settling (~5-8 s).
 - `evidence` (one per spot): starts **before** the travel, so it covers the travel (≤ ~3 s), the drag and the hold (~8-10 s). Say what's wrong there.
-- `ide` + `ide +`: together cover the code tabs (~12-14 s on a three-tab page on CI). Then a short `versions` line ("and these are the versions it installed today"): VERSIONS.md opens on it. Without it, the switch and the taskbar click run after the voice (5.4 s of silence in the sample's second take).
+- `ide` + `ide +`: together cover the code tabs (~12-14 s on a three-tab page on CI). Then a short `versions` line ("and these are the versions it installed today"): VERSIONS.md opens on it. Without it, the switch and the taskbar click run after the voice, in silence.
 - React Native demo: `demo` (short), then `action` (the engine's own mark when the mirror is up). It covers the app opening (~10 s): what's on the screen. Then `action#2` covers paste + send (~8 s): what I'm asking and what should happen.
 - `click` (optional): a tap before the prompt (RN suggestion chip), what's tapped.
 - `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `waiting#2` (optional, only on pages whose agent takes 40 s or more: a second short "still going" line ~30 s later), `result` + `+`.
 - `server-error` (only when a server prints an error): what the terminal shows, in general terms.
-- `also`, `also#2` … (only when the page's video covers `sameAs` pages, AUTORECORDER §2a): rule 8, one per covered page; after the last `evidence`, before `ide`.
+- `also`, `also#2` … (only when the page's video covers `sameAs` pages, AUTORECORDER §2a): rule 8, one per covered page; after the last `evidence`, before `ide` (look B `docsAfterDemo`: after `result`).
 - `notepad` + closing `+`.
 - Level 2: the closing `+` follows `result`; the clip stops right after it, so nothing needs to cover a tail. On React Native the phone screen is still under these lines: keep the closing lines (after `result`) under ~25 s; the clip checks don't count that still tail as a frozen video.
 - If VERSIONS.md is the page's main IDE file: `ide` (short), then `versions` straight after it, then the `added` / `+` lines over the other tabs.
@@ -101,6 +102,11 @@ Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and styl
 - Build-error shape (`shape: 'build'`): as the full flow up to `demo`; then optional `sent` ("putting the page's line back, it rebuilds"), `build-error` (what the compile error says, in general terms), optional `server-error`, `notepad` + closing `+` (level 2: after `build-error`).
 
 Allowed labels, required lines per level, the optional ones and the closing `+` rule: `narrate/v2-marks.json`, checked before the run (plan job) and after it (`narrate.py fit` → `voiceSync`).
+
+## VOICE §5e. Scripts for look B (AUTORECORDER §2c)
+As VOICE §5d, with no `notepad` line. The script file carries `"mix": "b", "speed": 0.9` (near-silent room, slightly slower speech; the speed is part of the saved audio's key, so changing it means new audio).
+
+Full clip: `doc`, `evidence` (one per spot), `ide`, `versions`, `demo`, `action`, `result`, then the closing `+`. One optional `added` line, only when the tester had to add code. A `+` whose line was dropped follows the last line that plays. Required and forbidden lines: `narrate/v2-marks.json` `looks.b`.
 
 ## VOICE §5b. Worked example (Google ADK React, Components page)
 Problem: the section has agent code for other frameworks only, no Google ADK agent. The tester added the ADK agent (`ADDED:`). Demo: asked for a component, nothing renders, the reply is plain text. Full ❌ clip, one way to write it:

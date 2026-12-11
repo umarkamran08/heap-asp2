@@ -14,7 +14,6 @@ from common import load, validate, page_url, visible
 TD = 'border:1px solid #000;padding:6px 8px;vertical-align:top'
 TABLE = 'border-collapse:collapse;margin-bottom:24px;width:100%'
 STATUS_WORDS = {'✅': 'Working', '⚠️': 'Partially working', '❌': 'Not working'}
-PY_ONLY = 'The code is written only in Python.'
 warnings = []
 
 
@@ -54,27 +53,17 @@ def team_cell(a, p):
         warnings.append(f"{a['repo']}: {p['id']}: clip not recorded yet, result cell left empty")
         return ''
     st = p['status']
-    if st == 'python-only':
-        return PY_ONLY
     out = [st] if st else []
     for l in links:
         text = l.get('text') or (f"{p['label']} - {a['report'].get('linkSuffix', 'JS')}" if st == '✅' else 'Issue')
         out.append(f'<a href="{href(l)}">{esc(text)}</a>')
     out += [esc(n) for n in p.get('notes', [])]
-    b = p.get('block')
-    if b:
-        tc = a.get('testedContext', {})
-        vers = ', '.join(f'“{k}”: “{v}”' for k, v in a.get('versions', {}).items() if k.startswith('@copilotkit/'))
-        out += ['Area/Surface: ' + esc(b['area']), 'Problem: ' + esc(b['problem']), 'Tested context:',
-                'OS: ' + esc(tc.get('os', '')), 'Package Manager and version: ' + esc(tc.get('packageManager', '')),
-                vers, 'Loom Video ' + (f'<a href="{href(links[0])}">Loom</a>' if b.get('loomInBlock') and links else '')]
+    # `block` / `testedContext` (the old hard-failure block, removed 2026-12-12) may still sit in an assignment: ignored.
     return '<br>'.join(out)
 
 
 def status_cell(a, p):
     st = p['status']
-    if st == 'python-only':
-        return PY_ONLY
     links = p.get('links', [])
     head = st + (' ' + STATUS_WORDS[st] if st in STATUS_WORDS else '')
     if links and links[0].get('clip') is None and not links[0].get('loom'):
@@ -101,11 +90,6 @@ def covered_by(a, p):
     return [q for q in a['pages'] if q.get('sameAs') == p.get('id') and visible(q)]
 
 
-def findings_tag(p):
-    """Owner 2026-12-10: no finding numbers (#N) in the report docs; they stay in FINDINGS.md / assignment.json."""
-    return ''
-
-
 def same_as_cell(a, p, m):
     """Owner 2026-12-09: a covered row shows its main page's status and points at the main page's video.
     Owner 2026-12-10: it also states its own issue, so a reader doesn't have to open the other row."""
@@ -114,7 +98,7 @@ def same_as_cell(a, p, m):
     ref = f'<a href="{href(links[0])}">{name}</a>' if links else name
     if not links:
         warnings.append(f"{a['repo']}: {p['id']}: sameAs {m['id']}, which has no clip yet")
-    line = f'Same issue as {ref} {esc(findings_tag(p))}'.rstrip()
+    line = f'Same issue as {ref}'
     st = m['status']
     if a['report']['style'] == 'team':
         return '<br>'.join([st, line] + [esc(n) for n in p.get('notes', [])])

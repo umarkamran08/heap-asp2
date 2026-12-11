@@ -6,6 +6,7 @@ import { FRAME_HEIGHT, isLookB } from '../look';
 import { logAction } from '../timeline';
 import { humanClick, humanGlide, sleep } from './cursor';
 import { between } from './human';
+import { EMULATOR_ICON, emulatorDemo } from './emulator-window';
 import { FRAME_HOST_ID, FRAME_TAB_IDS, frameBuilderJs } from './browser-frame';
 
 /**
@@ -23,6 +24,10 @@ import { FRAME_HOST_ID, FRAME_TAB_IDS, frameBuilderJs } from './browser-frame';
  *    through the frame); the page still scrolls as before.
  *    Known cost: the app under test is shown at ~82% and its fixed elements are positioned inside
  *    <body>; a library that mixes zoomed and unzoomed coordinates could misplace a popover.
+ *    Three of those distortions are undone (2026-12-11, agent-spec webmcp filmed blank): a short
+ *    <body> gets the band's height, a side margin on <body> (CopilotSidebar's) becomes padding, so
+ *    fixed elements keep the window's edges, and CopilotSidebar measures itself in unzoomed px (it
+ *    feeds its measured width back to itself: under the zoom it shrank to 1 px).
  * The IDE and terminal windows get neither the frame nor the zoom.
  */
 
@@ -134,6 +139,7 @@ function taskbarHtml(w: TaskbarB): string {
     tile('win11-taskbar-explorer', icon('explorer', 30), '', true),
     tile('win11-taskbar-terminal', icon('terminal', 27), 'win11-terminal-indicator'),
     tile('', icon('edge', 27)),
+    ...(emulatorDemo() ? [tile('win11-taskbar-emulator', EMULATOR_ICON, 'win11-emulator-indicator')] : []),
     '</div>',
     '<div style="display:flex;align-items:center;gap:2px;font-size:12px;color:#f3f3f3;height:40px;">',
     `<div style="width:26px;height:40px;display:flex;align-items:center;justify-content:center;">${I.up}</div>`,
@@ -186,11 +192,45 @@ export function lookBInitScript(opts: { demoOrigin: string }): string {
           document.adoptedStyleSheets = document.adoptedStyleSheets.concat([tb]);
         } catch (e) {}
       }
+      var fitBody = function () {};
+      var fitted = {};
+      var fittedBody = null;
       if (browserPage && document.adoptedStyleSheets !== undefined && window.CSSStyleSheet) {
         try {
           var sh = new CSSStyleSheet();
-          sh.replaceSync('body{zoom:${ZOOM.toFixed(5)}!important;transform:translateY(${(FRAME_HEIGHT / ZOOM).toFixed(3)}px)!important;transform-origin:0 0!important}html{scrollbar-width:none!important}');
+          sh.replaceSync(':where(body){min-height:100vh}body{zoom:${ZOOM.toFixed(5)}!important;transform:translateY(${(FRAME_HEIGHT / ZOOM).toFixed(3)}px)!important;transform-origin:0 0!important}html{scrollbar-width:none!important}');
           document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sh]);
+          var minRule = sh.cssRules[0].style;
+          var bodyRule = sh.cssRules[1].style;
+          fitBody = function () {
+            var b = document.body;
+            if (!b) return;
+            // Leave the height alone where more of it would show: a flex / grid body stretches its children,
+            // a body background over <html>'s own would be painted further down.
+            var clear = function (e) { return /^rgba\\(.*, 0\\)$/.test(getComputedStyle(e).backgroundColor); };
+            var min = /^(block|flow-root)$/.test(getComputedStyle(b).display) && (clear(b) || clear(document.documentElement)) ? '100vh' : '';
+            if (minRule.minHeight !== min) minRule.minHeight = min;
+            ['Start', 'End'].forEach(function (side) {
+              var m = b.style['marginInline' + side];
+              if (m === (fitted[side] || '')) return;
+              fitted[side] = m;
+              var prop = '-inline-' + side.toLowerCase();
+              bodyRule.removeProperty('padding' + prop);
+              if (!m) return bodyRule.removeProperty('margin' + prop);
+              bodyRule.setProperty('margin' + prop, '0px', 'important');
+              bodyRule.setProperty('padding' + prop, 'calc(' + getComputedStyle(b)['paddingInline' + side] + ' + ' + m + ')', 'important');
+            });
+            if (b !== fittedBody && window.MutationObserver) {
+              fittedBody = b;
+              new MutationObserver(function () { fitBody(); }).observe(b, { attributes: true, attributeFilter: ['style', 'class'] });
+            }
+          };
+          var rectOf = Element.prototype.getBoundingClientRect;
+          Element.prototype.getBoundingClientRect = function () {
+            var r = rectOf.call(this);
+            if (!this.hasAttribute('data-copilot-sidebar')) return r;
+            return new DOMRect(r.x, r.y, r.width / (this.currentCSSZoom || ${ZOOM.toFixed(5)}), r.height);
+          };
         } catch (e) {}
       }
       // The docs site scrolls an inner box. An "On this page" jump also scrolls the window (or a clipped
@@ -229,6 +269,7 @@ export function lookBInitScript(opts: { demoOrigin: string }): string {
           c.innerHTML = ${JSON.stringify(CURSOR_SVG)};
         }
         if (browserPage) window.__arFrame(true);
+        fitBody();
       };
       window.__arLookBSkin = skin;
       document.addEventListener('DOMContentLoaded', skin);

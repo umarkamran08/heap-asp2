@@ -9,11 +9,8 @@
   "ui": {"enum": ["react", "vue", "angular", "react-native"]},
   "repo": {"type": "string", "description": "workspace folder, e.g. LangGraph-react"},
   "docBase": {"type": "string", "format": "uri", "description": "prefix for page docPath, ends with /"},
-  "versions": {"type": "object", "additionalProperties": {"type": "string"}, "description": "package -> version from FINDINGS.md Stack: line; @copilotkit/* go in the hard-failure block"},
-  "testedContext": {
-   "type": "object", "additionalProperties": false,
-   "properties": {"os": {"type": "string"}, "packageManager": {"type": "string"}}
-  },
+  "versions": {"type": "object", "additionalProperties": {"type": "string"}, "description": "package -> version from FINDINGS.md Stack: line"},
+  "testedContext": {"description": "unused since 2026-12-12 (hard-failure block removed); tolerated in old assignments, ignored by build.py"},
   "report": {
    "type": "object",
    "required": ["style", "h1", "title", "guidesHeading", "columns"],
@@ -55,17 +52,12 @@
      "reachable": {"enum": ["sidebar", "in-content", "none"], "description": "none = omitted from HTML and delivery"},
      "excluded": {"type": "string", "description": "owner took the page out of scope (reason); omitted from HTML, delivery and CI recording"},
      "reachableVia": {"type": "string", "description": "evidence for reachable: sidebar section label, or linking page URL + link text"},
-     "status": {"enum": ["✅", "⚠️", "❌", "N/A", "–", "python-only"]},
+     "status": {"enum": ["✅", "⚠️", "❌", "N/A", "–"]},
      "findings": {"type": "array", "items": {"type": "integer"}, "description": "FINDINGS.md numbers of the repo"},
      "notes": {"type": "array", "items": {"type": "string"}, "description": "one line each (Issue: / Note: / Minor Issue: / 1) ...); `code` marks are stripped on render"},
      "finding": {"$ref": "#/$defs/finding"},
      "sameAs": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "combined failure video (AUTORECORDER §2a): id of the main page whose video covers this page (same findings and status); not filmed itself, daily quick check only"},
-     "block": {
-      "type": ["object", "null"],
-      "description": "hard-failure block (team style)",
-      "required": ["area", "problem"],
-      "properties": {"area": {"type": "string"}, "problem": {"type": "string"}, "loomInBlock": {"type": "boolean"}}
-     },
+     "block": {"description": "unused since 2026-12-12 (hard-failure block removed); tolerated in old assignments, ignored by build.py"},
      "links": {
       "type": "array",
       "items": {
@@ -101,7 +93,7 @@
     "level": {"enum": [1, 2], "description": "1 = full finding clip; 2 = already reported (KNOWN_ISSUE: no highlight, no Notepad)"},
     "page": {"type": "string", "description": "recorder page id, only when it differs from the page's id"},
     "evidence": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false,
-      "properties": {"text": {"type": "string", "description": "on the RENDERED doc page"}, "caption": {"type": "string", "description": "recorder log only"}, "clickTab": {"type": "string"}}}},
+      "properties": {"text": {"type": "string", "description": "on the RENDERED doc page"}, "caption": {"type": "string", "description": "recorder log only"}, "clickTab": {"type": "string"}, "select": {"type": "string", "description": "v2: exactly this part of `text` is drag-selected, the hand gets there before its line"}, "pointBelow": {"type": "boolean", "description": "v2: nothing new selected, the hand rests on the empty space under `text`"}, "quickScroll": {"type": "boolean", "description": "v2, with `select`: one ~3 s scroll over the whole page halfway through the line"}, "after": {"const": "demo", "description": "look B, page config `docsAfterDemo`: shown after the demo, back in the docs, before the covered pages"}}}},
     "note": {"type": "array", "items": {"type": "string"}, "description": "Notepad note, one line each, written plainly"},
     "docOnly": {"type": "boolean", "description": "doc-only finding: no demo evidence expected"}
    }

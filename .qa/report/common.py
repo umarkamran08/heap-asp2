@@ -3,7 +3,7 @@ import json, os, re
 
 WS = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))  # workspace root (qa-kit lives in 2-shared/)
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATUSES = ['✅', '⚠️', '❌', 'N/A', '–', 'python-only']
+STATUSES = ['✅', '⚠️', '❌', 'N/A', '–']
 REACHABLE = ['sidebar', 'in-content', 'none']
 
 

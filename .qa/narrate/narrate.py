@@ -475,11 +475,16 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
         if r not in labels:
             issues.append(f"script has no '{r}' line (required on a level-{level} v2 clip)")
     covering = any(m["label"] == "also" for m in marks) or "also" in labels
+    # Look B, page config `docsAfterDemo`: the docs come back after the demo (`evidence` / `also` marks there).
+    demo_t = next((m["t"] for m in marks if m["label"] == "demo"), None)
+    docs_after = has_look and demo_t is not None and any(m["t"] > demo_t and _base(m["label"]) in ("evidence", "also") for m in marks)
     if has_look:
         for f in (spec.get("forbidden") or {}).get(f"level{level}", []):
-            if f in labels and not (covering and f in (spec.get("coveringRequired") or [])):
+            if f in labels and not ((covering or docs_after) and f in (spec.get("coveringRequired") or [])):
                 issues.append(f"script has a '{f}' line (look {look}, level {level}: never marked)")
         closing = ((spec.get("closingPlusAfterCovering") or {}).get(f"level{level}") if covering else None)             or (spec.get("closingPlusAfter") or {}).get(f"level{level}")
+        if docs_after:
+            closing = spec.get("closingPlusAfterDocs") or closing
         anchors = [sg["at"] for sg in segs if sg["at"] != "+"]
         if closing and (not segs or segs[-1]["at"] != "+" or not anchors or not _closing_ok(_base(anchors[-1]), closing)):
             issues.append(f"the closing line must be a '+' after '{closing}' (look {look}, level {level})")

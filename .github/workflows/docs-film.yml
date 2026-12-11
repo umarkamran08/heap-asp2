@@ -21,6 +21,7 @@ defaults:
 env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: utf-8
+  KEEP_1X: 'false'   # 'true': the 1x mixes are uploaded too (win_film.py KEEP_1X)
 
 jobs:
   film:
@@ -195,6 +196,29 @@ jobs:
           if [ -n "$bad" ]; then exit 1; fi
           exit 0
 
+      - name: Loom badge on the 1.2x clips, then their delivery names
+        if: ${{ !cancelled() && steps.film.outcome != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set +e
+          shopt -s nullglob
+          sped=(out/*.1.2x.mp4)
+          if [ ${#sped[@]} -eq 0 ]; then echo "::warning::no 1.2x clip to finish"; exit 0; fi
+          for i in 1 2 3; do python -m pip install --quiet pillow && break; sleep 10; done
+          # Order: 1.2x (above) -> badge (its timer runs on the 1.2x clip) -> delivery name (names.json -> clip id).
+          python .qa/report/loom_badge.py "${sped[@]}"
+          python .qa/report/names.py out
+          # 1.2x only unless KEEP_1X: the 1x mix of a clip that has its 1.2x copy leaves the clips artifact.
+          mkdir -p out-1x
+          for pc in $PAGES; do
+            clip=${pc#*:}
+            if [ -f "out/$clip.mp4" ] && { [ -f "out/$clip.1.2x.mp4" ] || grep -q "\"$clip\"" out/names.json; }; then
+              mv "out/$clip.mp4" out-1x/
+            fi
+          done
+          exit 0
+
       - name: Upload the clips
         if: always()
         uses: actions/upload-artifact@v4
@@ -202,6 +226,16 @@ jobs:
           name: docs-clips-${{ matrix.shard }}
           path: out/
           if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+
+      - name: Upload the 1x mixes (KEEP_1X only)
+        if: always() && env.KEEP_1X == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-clips-1x-${{ matrix.shard }}
+          path: out-1x/
+          if-no-files-found: ignore
           retention-days: 7
           compression-level: 0
 

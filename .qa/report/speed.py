@@ -5,7 +5,9 @@ The take, timeline, fit, checks and review all stay at 1x; only the delivered (u
   python speed.py <in.mp4> <out.mp4>        one clip by hand (e.g. into 3-output/<date>/work/)
   python speed.py --run <run> [--jobs 2]    CI report job: every <run>/narration/<clip>.narrated.mp4 to
                                             <run>/deliver/<clip>.mp4 (marker src=<sha256 of the narrated mp4>).
-                                            A clip that fails is warned about and skipped; exit 0.
+                                            A clip that fails is warned about and skipped; exit 0. A clip already
+                                            delivered from the same source (also under its names.json name) is
+                                            skipped. Next in CI: loom_badge.py, then names.py on <run>/deliver.
 
 Video setpts=PTS/SPEED, audio atempo=SPEED (pitch kept), libx264 crf 20 preset faster yuv420p, aac 160k,
 +faststart. --run also cuts a long silent wait for the agent out of look-B demo clips (wait_cut; needs the repo's
@@ -13,13 +15,14 @@ narration/scripts/ under the current directory).
 The output must have video and audio and last input/SPEED, less the cut (within 0.3 s). The output carries
 the marker comment `qa-speed=<SPEED>` (deliver.py adds `src=<source sha256>`); a file that already has one is never sped again.
 """
-import glob, hashlib, json, os, subprocess, sys
+import glob, hashlib, json, os, subprocess, sys, threading
 from concurrent.futures import ThreadPoolExecutor
 
 SPEED = 1.2           # the one delivery factor
 TOLERANCE_S = 0.3     # output duration vs input / SPEED
 WAIT_KEEP_S = 3.0     # seconds kept on each side of a cut wait
 MARKER = f"qa-speed={SPEED}"
+_NAMES_LOCK = threading.Lock()  # names.json is edited from speed_run's worker threads
 
 
 def probe(path):
@@ -107,15 +110,55 @@ def sha256(path):
     return h.hexdigest()
 
 
+def delivered(folder, clip):
+    """Paths in a delivery folder that hold this clip: its delivery name(s) from names.json (report/names.py),
+    then <clip>.mp4. Only files that exist."""
+    try:
+        with open(os.path.join(folder, 'names.json'), encoding='utf8') as f:
+            names = json.load(f)
+    except (OSError, ValueError):
+        names = {}
+    out = [os.path.join(folder, n) for n, c in sorted(names.items()) if c == clip]
+    out.append(os.path.join(folder, clip + '.mp4'))
+    return [p for p in out if os.path.isfile(p)]
+
+
+def forget(folder, path):
+    """Delete a stale delivered file and its names.json entry."""
+    os.remove(path)
+    p = os.path.join(folder, 'names.json')
+    with _NAMES_LOCK:
+        try:
+            with open(p, encoding='utf8') as f:
+                names = json.load(f)
+        except (OSError, ValueError):
+            return
+        if names.pop(os.path.basename(path), None) is not None:
+            with open(p, 'w', encoding='utf8') as f:
+                json.dump(names, f, indent=1)
+
+
 def speed_run(run, jobs=2):
-    """Sped copy of every narrated clip of a run folder, into <run>/deliver/<clip>.mp4 (deliver.py uses them)."""
+    """Sped copy of every narrated clip of a run folder, into <run>/deliver/<clip>.mp4 (deliver.py uses them).
+    A clip already delivered from the same narrated mp4 (its marker holds the source's sha256), under its clip id or
+    its delivery name, is skipped: a second pass never speeds or badges twice. A delivered file from another source
+    (the clip was re-mixed) is replaced."""
     srcs = sorted(glob.glob(os.path.join(run, 'narration', '*.narrated.mp4')))
+    folder = os.path.join(run, 'deliver')
 
     def one(src):
-        dst = os.path.join(run, 'deliver', os.path.basename(src)[:-len('.narrated.mp4')] + '.mp4')
+        clip = os.path.basename(src)[:-len('.narrated.mp4')]
+        dst = os.path.join(folder, clip + '.mp4')
         try:
-            cut = wait_cut(run, os.path.basename(src)[:-len('.narrated.mp4')])
-            out = speed_copy(src, dst, tag=f'src={sha256(src)}', cut=cut)
+            sha = sha256(src)
+            have = delivered(folder, clip)
+            if any(f'src={sha}' in probe(p)['comment'] for p in have):
+                print(f'speed: {clip} already delivered from this source, skipped', flush=True)
+                return True
+            for p in have:
+                forget(folder, p)
+            cut = wait_cut(run, clip)
+            out = speed_copy(src, dst, tag=f'src={sha}', cut=cut)
             print(f'speed: {dst} ({SPEED}x, {out["duration"]:.2f}s' + (f', wait cut {cut[1] - cut[0]:.1f}s' if cut else '') + ')', flush=True)
             return True
         except Exception as e:  # the normal-speed clip is still delivered

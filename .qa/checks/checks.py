@@ -10,8 +10,7 @@ Checks (rubric: instructions/REVIEW.md):
   - partly black: a band of dark rows covering >= 35% of the screen (not fully black, which
     blackdetect catches) for >= 4 s outside the terminal segments: a page that painted only a strip
   - timeline marks: in order, inside the video, first mark early, no long unmarked tail
-  - required segments for the expected status (❌/⚠️: doc, demo, evidence, notepad; ✅: no notepad
-    unless the note is temperature-only). Doc-shaped clips (AUTORECORDER §2b; the timeline's
+  - required segments for the expected status (❌/⚠️: doc, demo, evidence, notepad; ✅: no notepad). Doc-shaped clips (AUTORECORDER §2b; the timeline's
     `page.shape`, which the recorder copies from the page config, with `page.level`): `doc` needs doc +
     evidence, `doc-terminal` also terminal, and either one notepad on level 1; no demo, no ide.
     Look B (`page.look: "b"`): never a notepad, even on level 1; the clip ends after the closing line
@@ -60,6 +59,7 @@ KIND_OF = {
     "notepad-closed": "outro", "end": "outro",
     "console": "terminal", "terminal": "terminal",
     "failure": "failure",   # the intentional end-of-clip terminal on a failed take
+    "also": "doc", "also-end": "doc",  # combined failure video: the covered pages (AUTORECORDER §2a)
     "dead-link": "doc",     # shape `doc`: the doc's dead link opened, its 404 on screen (AUTORECORDER §2b)
 }
 # Longest plausible unchanged screen per segment kind (seconds).
@@ -356,7 +356,6 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
 
     # ---- required segments
     kinds = {kind_of(m["label"]) for m in marks}
-    temp_only = bool(note and re.search(r"temperature|temp issue", note, re.I))
     page_info = (tl or {}).get("page") or {}
     shape = page_info.get("shape") or "full"
     # Look B (`page.look`): no Notepad on any level; the take ends after the closing line, like level 2.
@@ -377,14 +376,14 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
         issues.append("required segments missing for status %s: %s" % (expect_status or "?", ", ".join(missing)))
     if tl and "ide" not in kinds and shape in ("full", "build"):
         warnings.append("no ide segment")
-    if expect_status == "✅" and "notepad" in kinds and not temp_only:
-        issues.append("✅ clip has a Notepad segment (working clips have none, except temperature-only)")
+    if expect_status == "✅" and "notepad" in kinds:
+        issues.append("✅ clip has a Notepad segment (working clips have none)")
     if "failure" in kinds:
         f = next(m for m in marks if m["label"] == "failure")
         msg = f"take failed at {f['t']}s (recorder verdict: {str(f.get('detail', ''))[:160]})"
         (status_signals if expect_status == "✅" else warnings).append(msg)
     seg_req = {"required": sorted(required), "missing": missing, "kinds_present": sorted(kinds),
-               "temperature_only_note": temp_only, "shape": shape}
+               "shape": shape}
 
     segs = build_segments(marks, duration)
 
@@ -407,6 +406,8 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     failed_requests = [ev_rec(e, ["method", "status", "url", "error"]) for e in ev if e.get("kind") == "network"]
     failed_actions = [ev_rec(e, ["action", "target", "error"]) for e in ev
                       if e.get("kind") == "action" and e.get("result") == "error"]
+    # QA-RULES §1: what the Next.js issues pill listed before the recorder closed it (core/engine.ts dismissNextIssues).
+    next_issues = [ev_rec(e, ["pill", "text", "source"]) for e in ev if e.get("kind") == "next-issue"]
     cps = list((tl or {}).get("checkpoints", []))
     cp_failed = [{**{k: c.get(k) for k in ("t", "label", "expect", "observed", "ok")},
                   "segment": tag(c.get("t"))[0]} for c in cps if not c.get("ok")]
@@ -414,6 +415,7 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     evs = {"has_events": bool(events), "count": len(ev),
            "page_errors": page_errors[:40], "console_errors": console_errors[:60],
            "failed_requests": failed_requests[:60], "failed_actions": failed_actions[:30],
+           "next_issues": next_issues[:20],
            "checkpoints_total": len(cps), "checkpoints_failed": cp_failed,
            "demo_counts": {"page_errors": len(in_demo(page_errors)), "console_errors": len(in_demo(console_errors)),
                            "failed_requests": len(in_demo(failed_requests))},
@@ -428,6 +430,10 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     if failed_actions:
         warnings.append(f"{len(failed_actions)} recorder action(s) failed (first: "
                         f"{failed_actions[0].get('action')} {str(failed_actions[0].get('target'))[:80]})")
+    if next_issues:
+        warnings.append(f"Next.js issues pill ({next_issues[0].get('pill') or '?'}) closed by the recorder, "
+                        f"{len(next_issues)} issue(s) logged (first: {str(next_issues[0].get('text'))[:120]}): "
+                        "judge them like any other error (QA-RULES §1, §8a)")
 
     # ---- black / freeze
     blacks, freezes = black_freeze(clip)
@@ -455,7 +461,9 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
                     ts = float(m["t"])
                     wait_windows.append((ts, next((e for e in ends_ if e >= ts), duration) + 1.0))
         res = [float(m["t"]) for m in marks if m["label"] in ("result", "build-error")]
-        if (page_info.get("level") == 2 or page_info.get("look") == "b") and res:
+        # (not when the take goes back to the docs after the demo, page config `docsAfterDemo`)
+        docs_after = res and any(float(m["t"]) > max(res) and m["label"].split("#")[0] in ("doc", "evidence", "also") for m in marks)
+        if (page_info.get("level") == 2 or page_info.get("look") == "b") and res and not docs_after:
             still_tail_from = max(res)
     fz_out = []
     for f in freezes:
@@ -515,7 +523,8 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
         elif knd == "terminal":
             r["context"] = "terminal segment (red log text is normal)"
         elif x0 <= 20 and x1 <= 60 and y0 >= 235:
-            r["context"] = "bottom-left pill: position of the Next.js dev 'N Issue' badge (real app error, allowed)"
+            r["context"] = ("bottom-left pill: position of the Next.js dev 'N Issue' badge (real app error, allowed; "
+                            "the recorder closes it and logs what it listed as next-issue events)")
             r["likely_nextjs_badge"] = True
         if frames:
             fdir.mkdir(exist_ok=True)
@@ -550,7 +559,7 @@ def main(argv=None) -> int:
     ap.add_argument("--timeline", type=Path, help="default: <clip>.timeline.json beside the video")
     ap.add_argument("--events", type=Path, help="default: <clip>.events.jsonl beside the video")
     ap.add_argument("--expect-status", help="✅ | ⚠️ | ❌")
-    ap.add_argument("--note", help="the report's finding note (used for the temperature-only exception)")
+    ap.add_argument("--note", help="the report's finding note (accepted for older callers; unused)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--no-frames", action="store_true", help="don't save a frame per red run")
     ap.add_argument("--fail-on-issues", action="store_true", help="exit 1 when `issues` is not empty")

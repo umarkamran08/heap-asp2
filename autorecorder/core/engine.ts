@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright';
 import * as repoActions from '../actions';
 import { spawnSync } from 'node:child_process';
-import { checkpoint, endTimeline, keyframe, mark, saveTimeline, setTimelinePage, startTimeline, timelineCheckpoints, timelineEvents, timelineMarks, timelineNow } from './timeline';
+import { checkpoint, endTimeline, keyframe, logEvent, mark, saveTimeline, setTimelinePage, startTimeline, timelineCheckpoints, timelineEvents, timelineMarks, timelineNow } from './timeline';
 import { selectionsFor } from './code-tags';
 import { checkExpectUi, setExpectUi, startUiLog } from './ui-log';
 import { diagnoseError } from './diagnostics';
@@ -38,12 +38,13 @@ import { between, jitter, pause, seedTake } from './overlays/human';
 import { carryCursorToNextPage, clickTaskbarApp, ensureOverlays, IDE_ROUTE_PATH, installOverlayInitScript, TERMINAL_ROUTE_PATH } from './overlays/taskbar';
 import { timeoutsFor } from './timeouts';
 import { docEvidenceFor, dragSelect, highlightDocEvidence, highlightDocEvidenceV2, selectDocTitle, travelTo, type DocEvidenceItem } from './doc-evidence';
-import { showAlsoPages } from './also-pages';
+import { showAlsoPages, showDocsAfterDemo } from './also-pages';
 import { armBeforeNotepad, beforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, setV2TailCut, SERVER_ERROR_MARK, v2TailCut, setFindingShape, setV2LoadError, isV2BuildLoadError } from './finding-flow';
 import { type ActionContext, type PageRecordConfig, type RecorderTimeouts } from './types';
 import { isLookB, setLook } from './look';
+import { emulatorDemo, prepareEmulatorWindow, showEmulatorWindow } from './overlays/emulator-window';
 import { clickFrameTab, frameShown, installLookB } from './overlays/look-b';
-import { demoHoldMotion, holdWithMotion, setDemoFocus } from './overlays/hold-motion';
+import { demoHoldMotion, holdWithMotion, pointAtDemoFocus, setDemoFocus } from './overlays/hold-motion';
 import { waitForPageReady } from './page-ready';
 import { idleDrift } from './overlays/cursor';
 import { copilotkitLines, frontendDirFor, frontendLogLines, siblingTabs, treeExtras } from './ide/look-b';
@@ -427,17 +428,29 @@ function distinctErrors(entries: ConsoleEntry[]): string[] {
 }
 
 /**
- * Owner, 2026-11-08 (QA-RULES section 1): close Next.js's dev "N Issues" pill with its own
- * close button, the way a person would, when it is already up as the demo loads.
- * CopilotKitProvider's Date.now() puts it on every page (a minor note), working ones too. Pages
- * without Next (Vite) have no pill: nothing happens. Real crashes still show the error overlay.
+ * QA-RULES section 1: close Next.js's dev "N Issues" pill with its own close button, the way a
+ * person would, when it is already up as the demo loads. Pages without Next (Vite) have no pill:
+ * nothing happens. Real crashes still show the error overlay.
+ * Before the close, what the pill lists goes to the take's events (`next-issue`, one per issue), so
+ * checks and review judge those errors like any other. The collapsed pill holds only its count; the
+ * issue texts are the browser errors Next collects (console errors, uncaught errors), read from the
+ * take's console capture (`captured`), never by opening the overlay on camera.
  */
-async function dismissNextIssues(page: Page): Promise<void> {
+async function dismissNextIssues(page: Page, captured?: readonly ConsoleEntry[]): Promise<void> {
   const btn = page.locator('nextjs-portal [data-issues-collapse]').first();
   if (!(await btn.isVisible().catch(() => false))) {
     await sleep(800); // the pill animates in just after hydration
     if (!(await btn.isVisible().catch(() => false))) return;
   }
+  const pill = ((await page.locator('nextjs-portal [data-issues-open]').first().textContent({ timeout: 1000 }).catch(() => '')) ?? '')
+    .replace(/\s+/g, ' ').trim();
+  const seen = new Set<string>();
+  for (const e of captured ?? []) {
+    if (e.level !== 'error' || e.source === 'network' || seen.has(e.text)) continue;
+    seen.add(e.text);
+    logEvent('next-issue', { pill, text: e.text, ...(e.source ? { source: e.source } : {}) });
+  }
+  if (!seen.size) logEvent('next-issue', { pill, text: '(no browser error captured before the pill was closed)' });
   // The pill slides up into place: a box read mid-animation sits ~45 px low, and the click then
   // lands on the taskbar below it. Wait until two reads agree, and re-aim if it moved during the glide.
   const settled = async () => {
@@ -844,7 +857,7 @@ export class RecordingEngine {
       }
 
       // v2: the doc line covers the settle; the first evidence line starts when it ends, not after a full 6 s wait.
-      if (isLookB()) await selectDocTitle(page); // look B: the title under the doc line, then on to the spot
+      if (isLookB()) await selectDocTitle(page, evidence[0]); // look B: the title under the doc line, then on to the spot
       else if (isFlowV2()) await Promise.race([hydration, sleep(Math.max(800, voiceHoldMs('doc')))]);
       else if (!(await hydration)) {
         console.warn(`   ⚠️ Doc page height still changing after 6s; scrolling anyway.`);
@@ -854,7 +867,7 @@ export class RecordingEngine {
       // the hand travels straight to its spot; with no evidence (level 2), straight to the first code block.
       if (isFlowV2()) {
         if (evidence.length) {
-          await highlightDocEvidenceV2(page, evidence);
+          await highlightDocEvidenceV2(page, evidence, undefined, isLookB() && !!afterEvidence);
         } else if (await scrollDocCodeBlockIntoView(page, { scroll: false })) {
           await travelTo(page, page.locator('[data-autorecord-doc-code]').first());
           const box = await scrollDocCodeBlockIntoView(page, { scroll: false });
@@ -1041,7 +1054,7 @@ export class RecordingEngine {
     const taken = tabs.map((t) => t.filePath);
     const room = Math.max(0, 6 - tabs.length);
     return {
-      panel: { prompt, command, lines: command ? frontendLogLines(this.rootDir, port) : [] },
+      panel: config.ideTerminal ? { prompt, command, lines: command ? frontendLogLines(this.rootDir, port) : [] } : undefined,
       openTabs: siblingTabs(this.rootDir, fe, taken).slice(0, Math.min(room, Math.max(1, 5 - tabs.length))),
       tree: treeExtras(this.rootDir, fe),
     };
@@ -1073,6 +1086,7 @@ export class RecordingEngine {
         // Never switch to VERSIONS.md while the `ide` line ("this is my app, the doc's code
         // copied in") is still being spoken: the page's code stays on screen until it ends
         // (2026-12-04: tabs flashed by in ~2 s and VERSIONS.md sat under the whole line).
+        if (isLookB() && versionsTab) await holdWithMotion(page, Date.now() + voiceHoldMs('ide')); // the hand on the selected code
         if (versionsTab) await voiceGate('versions');
         // v2: the versions file opens under the tail of the `ide` line (its last ~4 s: switch, scroll,
         // a short look and the taskbar click all happen while it is still spoken), not after it.
@@ -1895,7 +1909,7 @@ export class RecordingEngine {
         await page.waitForSelector(SELECTORS.chatReady, { state: 'visible', timeout: 15000 }).catch(() => {});
       } else {
         await page.waitForSelector(SELECTORS.chatReady, { state: 'visible', timeout: timeouts.chatReadyMs });
-        await dismissNextIssues(page);
+        await dismissNextIssues(page, console_.entries);
       }
 
       await startUiLog(page);
@@ -1981,7 +1995,7 @@ export class RecordingEngine {
     // Look B (core/look.ts, owner 2026-12-10): opt-in desktop style; always on the v2 flow. doc-terminal stays on the old flow, so no look B there.
     setLook(config.look === 'b' && shape !== 'doc-terminal' ? 'b' : undefined, config.id);
     // Look B: the page's own target region(s), for the hand during the result / closing lines.
-    setDemoFocus([config.demo?.render?.selector ?? '', ...(config.expectUi ?? []).map((e) => e.selector ?? '')]);
+    setDemoFocus([config.demoFocus ?? '', config.demo?.render?.selector ?? '', ...(config.expectUi ?? []).map((e) => e.selector ?? '')], !!config.demoFocus);
     if (config.look === 'b' && shape === 'doc-terminal') console.warn(`   ⚠️ ${config.id}: look 'b' is not available on shape doc-terminal (old flow), recorded with the default look`);
     // `build` (compile/build-error, v2) records on the full path; only `doc` / `doc-terminal` are short shapes.
     const shaped = shape === 'doc' || shape === 'doc-terminal';
@@ -2000,6 +2014,8 @@ export class RecordingEngine {
     const timeouts = timeoutsFor(config);
     /** Look B: when the server-error terminal (before the would-be note) ended; the tail cut never lands before it. */
     let preNoteEnd: number | null = null;
+    /** Look B: when the docs shown after the demo ended; the tail cut never lands before it. */
+    let docsEnd: number | null = null;
     let recordSuccess = false;
     let recordError: string | undefined;
     let finalSavedFilename = '';
@@ -2138,6 +2154,11 @@ export class RecordingEngine {
       ]);
       let ideUrl: string | undefined;
       let ideOpened = false;
+      // A combined failure video highlights its own evidence on level 2 too (AUTORECORDER §2a).
+      const docsAfter = isLookB() && config.docsAfterDemo === true;
+      const evidence = (isFlowV2() && covered.length) || docsAfter
+        ? config.findingEvidence ?? all.FINDING_EVIDENCE[config.id] ?? []
+        : docEvidenceFor(config.id, config.findingEvidence);
       try {
         ideUrl = await this.prepareIde(page, ideTabs, config.demoUrl, isLookB() ? this.lookBIde(config, ideTabs) : undefined);
       } catch (e) {
@@ -2148,15 +2169,14 @@ export class RecordingEngine {
         config.docUrl,
         'vscode',
         timeouts,
-        // A combined failure video highlights its own evidence on level 2 too (AUTORECORDER §2a).
-        isFlowV2() && covered.length ? config.findingEvidence ?? all.FINDING_EVIDENCE[config.id] ?? [] : docEvidenceFor(config.id, config.findingEvidence),
+        docsAfter ? evidence.filter((e: DocEvidenceItem) => e.after !== 'demo') : evidence,
         ideUrl
           ? async () => {
               await page.goto(ideUrl!, { waitUntil: 'commit', timeout: 20000 });
               ideOpened = true;
             }
           : undefined,
-        isFlowV2() && covered.length
+        isFlowV2() && covered.length && !docsAfter
           ? () =>
               showAlsoPages(page, covered, timeouts.docNavMs, (m) => {
                 warnings.push(m);
@@ -2171,6 +2191,7 @@ export class RecordingEngine {
       // ----------------------------------------------------
       await voiceGate('ide');
       mark('ide');
+      let emulator = false;
       const hasExtraTabs = Boolean(config.extraTabs && config.extraTabs.length > 0);
       console.log(
         `\n💻 Step 2: Displaying Project Code in VS Code IDE (${config.ideFile}: lines ${config.startLine}-${config.endLine})...`,
@@ -2183,11 +2204,15 @@ export class RecordingEngine {
           alreadyOpen: ideOpened,
         });
 
+        // Emulator window (overlays/emulator-window.ts): VS Code stays up until the demo opens over it.
+        emulator = emulatorDemo() && !service;
         // Straight to the terminal when this page has a server to show starting;
         // otherwise back to the browser for the demo.
         const nextApp = service ? 'terminal' : 'chrome';
-        console.log(`   🖱️ Switching to ${nextApp} via Windows 11 Taskbar...`);
-        await clickTaskbarApp(page, nextApp);
+        if (!emulator) {
+          console.log(`   🖱️ Switching to ${nextApp} via Windows 11 Taskbar...`);
+          await clickTaskbarApp(page, nextApp);
+        }
       } catch (e) {
         const msg = `IDE view failed: ${diagnoseError(e, 'ide-simulation')}`;
         fail(msg);
@@ -2227,48 +2252,60 @@ export class RecordingEngine {
       // STEP 3: FRONTEND DEMO PAGE & TAILORED ACTION EXECUTION
       // ----------------------------------------------------
       if (demoReady) await demoReady;
+      if (emulator && !(await prepareEmulatorWindow(page))) console.warn('   ⚠️ emulator window: no frame from the device mirror yet');
       await voiceGate('demo');
-      mark('demo');
+      // Look B: the `demo` mark (its line) waits until the demo has painted. Until then the viewer still sees the
+      // page before it: on CI a 5 s load had the line speak over VS Code (heap-asp1 surfaces, 2026-12-11).
+      let demoMarked = false;
+      const markDemo = (): void => {
+        if (!demoMarked) mark('demo');
+        demoMarked = true;
+      };
+      if (!isLookB() || emulator) markDemo();
       console.log(`\n🚀 Step 3: Opening Demo (${config.demoUrl})...`);
       console_ = captureConsole(page);
       try {
-        // Belt-and-braces: paint the outgoing document dark so that even a slow
-        // demo compile holds on a dark frame rather than anything bright.
-        await page.evaluate(`
-          (function() {
-            document.body.style.backgroundColor = '#0f172a';
-            document.body.style.transition = 'none';
-          })()
-        `).catch(() => {});
+        if (emulator) {
+          await clickTaskbarApp(page, 'emulator', () => showEmulatorWindow(page));
+        } else {
+          // Belt-and-braces: paint the outgoing document dark so that even a slow
+          // demo compile holds on a dark frame rather than anything bright.
+          await page.evaluate(`
+            (function() {
+              document.body.style.backgroundColor = '#0f172a';
+              document.body.style.transition = 'none';
+            })()
+          `).catch(() => {});
 
-        // The demo origin is filmed in DEMO_COLOR_SCHEME (light by default); see there for why.
-        // Applied on the navigation request, not now: the outgoing window keeps its own look.
-        followDemoColorScheme(page, config.demoUrl);
+          // The demo origin is filmed in DEMO_COLOR_SCHEME (light by default); see there for why.
+          // Applied on the navigation request, not now: the outgoing window keeps its own look.
+          followDemoColorScheme(page, config.demoUrl);
 
-        // Look B: already in the browser (a doc page in the frame): the hand clicks the localhost tab.
-        if (isLookB() && (await frameShown(page))) await clickFrameTab(page, 'demo');
-        const response = await page.goto(config.demoUrl, {
-          waitUntil: 'domcontentloaded',
-          timeout: timeouts.demoNavMs,
-        });
+          // Look B: already in the browser (a doc page in the frame): the hand clicks the localhost tab.
+          if (isLookB() && (await frameShown(page))) await clickFrameTab(page, 'demo');
+          const response = await page.goto(config.demoUrl, {
+            waitUntil: 'domcontentloaded',
+            timeout: timeouts.demoNavMs,
+          });
 
-        // A 404/500 used to sail through as a PASS -- the route simply did not exist.
-        const status = response?.status() ?? 0;
-        if (status >= 400 && config.demoMayError) {
-          // Expected: the doc's code errors on this route. Film it; the page action continues.
-          console.warn(`   ⚠️ Demo route returned HTTP ${status} (expected for this page: demoMayError).`);
-          setV2LoadError(true);
-        } else if (status >= 400) {
-          throw new Error(
-            `Demo route returned HTTP ${status} (${config.demoUrl})`,
-          );
+          // A 404/500 used to sail through as a PASS -- the route simply did not exist.
+          const status = response?.status() ?? 0;
+          if (status >= 400 && config.demoMayError) {
+            // Expected: the doc's code errors on this route. Film it; the page action continues.
+            console.warn(`   ⚠️ Demo route returned HTTP ${status} (expected for this page: demoMayError).`);
+            setV2LoadError(true);
+          } else if (status >= 400) {
+            throw new Error(
+              `Demo route returned HTTP ${status} (${config.demoUrl})`,
+            );
+          }
         }
 
         // Our demo pages are App Router too, so React will delete the overlays
         // when it hydrates -- but the guard inside ensureOverlays re-attaches
         // them. No wait here: nothing scrolls this page, and if hydration has
         // already finished the probe would never fire and just burn its timeout.
-        await ensureOverlays(page, 'chrome');
+        await ensureOverlays(page, emulator ? 'emulator' : 'chrome');
 
         // Wait for page body and chat element readiness
         console.log(`   ⏳ Waiting for Next.js compilation & React hydration to settle...`);
@@ -2295,6 +2332,7 @@ export class RecordingEngine {
         if (isV2BuildLoadError()) {
           // v2 `build`, the route crashed on load: no chat will come. Only wait for the error overlay (short).
           await page.waitForSelector('nextjs-portal', { state: 'attached', timeout: 5000 }).catch(() => {});
+          markDemo();
           await sleep(800);
         } else if (config.demoMayError) {
           if (isFlowV2() && shape === 'build') {
@@ -2303,6 +2341,7 @@ export class RecordingEngine {
             console.warn(`   ⚠️ ${w}`);
           }
           // The route may never render a chat: settle on whatever it shows (usually the error overlay).
+          markDemo();
           await page.waitForSelector(SELECTORS.chatReady, { state: 'visible', timeout: 15000 }).catch(() => {});
           await sleep(1000);
         } else {
@@ -2310,8 +2349,12 @@ export class RecordingEngine {
             state: 'visible',
             timeout: timeouts.chatReadyMs,
           });
-          await sleep(1000);
-          await dismissNextIssues(page);
+          // Two frames: the chat is on screen, not only in the DOM.
+          await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))').catch(() => {});
+          markDemo();
+          await pointAtDemoFocus(page, Date.now() + 1800); // look B, page with `demoFocus`: the area the demo line names
+          await sleep(config.demoFocus ? 200 : 1000);
+          await dismissNextIssues(page, console_?.entries);
         }
 
         // Dispatch specific demo actions
@@ -2353,6 +2396,7 @@ export class RecordingEngine {
             await sleep(200);
           }
           await readyWait;
+          await pointAtDemoFocus(page, Date.now() + voiceHoldMs('demo'));
         }
         await voiceGate('action');
         mark('action');
@@ -2369,12 +2413,28 @@ export class RecordingEngine {
         console.log(`✅ Demo execution completed for ${config.id}.`);
         await pause(isFlowV2() ? 300 : 1500); // v2: no fixed beat after the demo (the voice holds it)
       } catch (e) {
+        markDemo(); // the demo never painted: its line plays over what it shows
         await checkExpectUi(page, 'end').catch(() => {}); // no-op when the action already ended
         const msg = `Demo step failed: ${diagnoseError(e, config.demoUrl)}`;
         fail(msg);
         console.error(`\n❌ [Demo Failure on ${config.id}]:\n${msg}\n`);
         if (isLookB() && !all.KNOWN_ISSUE.has(config.id)) await beforeNotepad(page).catch(() => {}); // look B level 1: the server-error terminal (no-op when shown)
         await sleep(isFlowV2() ? 300 : 1000); // v2: no dead second after the Notepad close
+      }
+
+      // ----------------------------------------------------
+      // STEP 4 (look B, `docsAfterDemo`): BACK TO THE DOCS: WHY IT BREAKS, AND THE COVERED PAGES
+      // ----------------------------------------------------
+      if (docsAfter && !page.isClosed()) {
+        console_?.stop(); // the docs site's own errors are not this app's
+        await showDocsAfterDemo(page, {
+          docUrl: config.docUrl,
+          evidence: evidence.filter((e: DocEvidenceItem) => e.after === 'demo'),
+          covered,
+          docNavMs: timeouts.docNavMs,
+          warn: ctx.warn,
+        });
+        docsEnd = timelineNow();
       }
 
       recordSuccess = !recordError;
@@ -2422,6 +2482,7 @@ export class RecordingEngine {
         let cut = ve;
         // Look B: never inside the server-error terminal's hold either.
         if (isLookB() && preNoteEnd != null && cut != null) cut = Math.max(cut, preNoteEnd);
+        if (docsEnd != null && cut != null) cut = Math.max(cut, docsEnd); // nor inside the docs shown after the demo
         setV2TailCut(cut != null ? cut + 0.8 : null);
       } else setV2TailCut(null);
       if (recordError) {
