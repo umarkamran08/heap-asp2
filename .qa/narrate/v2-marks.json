@@ -63,7 +63,7 @@
   "coveringRequired": ["evidence", "also"],
   "looks": {
     "b": {
-      "about": "Look B (the page config's `look: 'b'`, written to the timeline as `page.look`): no Notepad, even on level 1. Applied after `shapes`: the top-level keys here override them, then `looks.b.shapes.<shape>`. Level 1 keeps `evidence` and the optional `server-error`; the closing `+` follows `result` or `server-error` (shape `build`: `build-error` or `server-error`; `doc`: `evidence`; `doc` covering sameAs pages: `also`). On a look-B take a `+` whose line was dropped (no mark) follows the last line that is present. Level 2 is unchanged. `closingPlusAfter` may also be a list of accepted labels.",
+      "about": "Look B (the page config's `look: 'b'`, written to the timeline as `page.look`): no Notepad, even on level 1. Applied after `shapes`: the top-level keys here override them, then `looks.b.shapes.<shape>`. Level 1 keeps `evidence` and the optional `server-error`; the closing `+` follows `result` or `server-error` (shape `build`: `build-error` or `server-error`; `doc`: `evidence`; `doc` covering sameAs pages: `also`). On a look-B take a `+` whose line was dropped (no mark) follows the last line that is present. Level 2 is unchanged. `closingPlusAfter` may also be a list of accepted labels. `closingPlusAfterDocs`: a page that goes back to the docs after the demo (page config `docsAfterDemo`): its last docs spot, the last covered page or the last `evidence` line.",
       "required": {
         "level1": ["doc", "evidence", "ide", "demo", "result"],
         "level2": ["doc", "ide", "demo", "result"]
@@ -76,6 +76,7 @@
         "level1": ["result", "server-error"],
         "level2": "result"
       },
+      "closingPlusAfterDocs": ["also", "evidence"],
       "shapes": {
         "doc": {
           "closingPlusAfterCovering": {

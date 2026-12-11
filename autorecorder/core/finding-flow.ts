@@ -22,7 +22,8 @@ import { voiceGate, voiceHasLine, voiceHoldMs } from './voice';
  *  - failure terminal: shown after `result` and before Notepad under a `server-error` mark, only when a
  *    server printed an error (the page action calls `beforeNotepad`); otherwise skipped.
  *  - combined failure video (AUTORECORDER §2a): a main page whose video covers `sameAs` pages shows them in
- *    the doc step, after its own evidence (also on level 2), under `also` marks (core/also-pages.ts).
+ *    the doc step, after its own evidence (also on level 2), under `also` marks (core/also-pages.ts); a look-B
+ *    page with `docsAfterDemo` goes back to the docs for them once the demo is over.
  */
 export type FindingFlow = 'v2';
 

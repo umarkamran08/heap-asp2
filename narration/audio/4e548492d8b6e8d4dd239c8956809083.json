@@ -1,0 +1,11 @@
+{
+ "text": "It explains how that works for the built-in agent and LangChain, but, uh, there's nothing for Agent Spec.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 9.039,
+ "file": "4e548492d8b6e8d4dd239c8956809083.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

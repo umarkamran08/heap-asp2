@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         include:   # pages: <recorder page id>:<clip>
-          - {shard: 1, pages: "governed-actions:AGENTSPEC-vue-14-GovernedActions"}
+          - {shard: 1, pages: "shared-state-rendering:AGENTSPEC-vue-11-SharedStateRendering shared-state-readonly:AGENTSPEC-vue-12-SharedStateReadonly"}
     env:
       PAGES: ${{ matrix.pages }}
     steps:

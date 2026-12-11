@@ -6,6 +6,7 @@ import { FRAME_HEIGHT, isLookB } from '../look';
 import { logAction } from '../timeline';
 import { humanClick, humanGlide, sleep } from './cursor';
 import { between } from './human';
+import { EMULATOR_ICON, emulatorDemo } from './emulator-window';
 import { FRAME_HOST_ID, FRAME_TAB_IDS, frameBuilderJs } from './browser-frame';
 
 /**
@@ -138,6 +139,7 @@ function taskbarHtml(w: TaskbarB): string {
     tile('win11-taskbar-explorer', icon('explorer', 30), '', true),
     tile('win11-taskbar-terminal', icon('terminal', 27), 'win11-terminal-indicator'),
     tile('', icon('edge', 27)),
+    ...(emulatorDemo() ? [tile('win11-taskbar-emulator', EMULATOR_ICON, 'win11-emulator-indicator')] : []),
     '</div>',
     '<div style="display:flex;align-items:center;gap:2px;font-size:12px;color:#f3f3f3;height:40px;">',
     `<div style="width:26px;height:40px;display:flex;align-items:center;justify-content:center;">${I.up}</div>`,

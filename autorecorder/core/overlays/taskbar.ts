@@ -141,6 +141,12 @@ export const TASKBAR_APPS = {
     indicatorId: 'win11-terminal-indicator',
     fallbackOffsetX: 168,
   },
+  /** Only on the look-B taskbar of a React Native repo (overlays/emulator-window.ts). */
+  emulator: {
+    tileId: 'win11-taskbar-emulator',
+    indicatorId: 'win11-emulator-indicator',
+    fallbackOffsetX: 284,
+  },
 } as const;
 
 export type TaskbarApp = keyof typeof TASKBAR_APPS;

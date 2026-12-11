@@ -1,36 +1,24 @@
 {
  "clip": "AGENTSPEC-vue-11-SharedStateRendering",
+ "page": "shared-state-rendering",
  "mix": "b",
  "speed": 0.9,
  "segments": [
   {
    "at": "doc",
-   "text": "This is the Render Agent State page, Agent Spec on Vue, and I'm reporting an issue. The agent is supposed to share the same state as this canvas."
+   "text": "I'm on the Render Agent State in Your App page, Agent Spec on Vue, and I'm reporting an issue."
   },
   {
-   "at": "ide",
-   "text": "This is my project, with the code from the page in it,"
+   "at": "evidence",
+   "text": "So if you change something in the app, the agent's supposed to read it on its next turn."
   },
   {
-   "at": "versions",
-   "text": "and these are the CopilotKit versions I'm on."
-  },
-  {
-   "at": "demo",
-   "text": "So moving to the demo, the canvas shows up fine,"
-  },
-  {
-   "at": "action",
-   "text": "but if I ask it to mark the prototype item as done, it should change on the canvas."
-  },
-  {
-   "at": "result",
-   "text": "Uh, as you can see nothing changes, it never gets marked as done."
+   "at": "also",
+   "text": "But the Shared State page says, uh, Agent Spec doesn't have shared state. And the other page never mentions it."
   },
   {
    "at": "+",
-   "text": "So please look into this one. Thank you."
+   "text": "So please say that on the Render Agent State page too. Thank you."
   }
- ],
- "page": "shared-state-rendering"
+ ]
 }

@@ -570,6 +570,7 @@
     "evidence": [
      {
       "text": "A click handler can push a new value that the agent reads on its next turn",
+      "select": "A click handler can push a new value that the agent reads on its next turn",
       "caption": "Agent Spec agent never sees the app state (FINDINGS.md #4)"
      }
     ],
@@ -641,6 +642,11 @@
     "evidence": [
      {
       "text": "The agent sees them on every turn through the runtime's context injection",
+      "select": "The agent sees them on every turn through the runtime's context injection"
+     },
+     {
+      "text": "The Built-in Agent adds each entry to its system prompt. A Python LangChain agent adds the entries through CopilotKitMiddleware.",
+      "select": "The Built-in Agent adds each entry to its system prompt. A Python LangChain agent adds the entries through CopilotKitMiddleware.",
       "caption": "No Agent Spec context wiring (FINDINGS.md #5)"
      }
     ],
@@ -769,13 +775,8 @@
     "level": 2,
     "evidence": [
      {
-      "text": "others should be blocked or paused for user approval",
-      "select": "others should be blocked or paused for user approval"
-     },
-     {
       "text": "If your runtime can pause an agent run, model the approval as an interrupt.",
-      "caption": "No Agent Spec agent for the approval on the page",
-      "select": "If your runtime can pause an agent run, model the approval as an interrupt."
+      "caption": "No Agent Spec agent for the approval on the page"
      }
     ],
     "note": [
@@ -924,6 +925,24 @@
    },
    "added": "2026-12-02",
    "probed": false
+  },
+  {
+   "id": "film-only-shared-state-rendering",
+   "label": "Shared State",
+   "docPath": "shared-state",
+   "status": "❌",
+   "findings": [
+    4
+   ],
+   "sameAs": "shared-state-rendering",
+   "finding": {
+    "level": 2,
+    "evidence": [
+     {
+      "text": "It has no shared-state sync, so the useAgent state patterns on this page are not available for Agent Spec."
+     }
+    ]
+   }
   }
  ]
 }

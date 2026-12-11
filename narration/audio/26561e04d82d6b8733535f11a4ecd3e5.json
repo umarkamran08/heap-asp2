@@ -1,0 +1,11 @@
+{
+ "text": "So the agent's supposed to see whatever you share here, on every turn.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.633,
+ "file": "26561e04d82d6b8733535f11a4ecd3e5.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "evidence",
+ "speed": 0.9,
+ "speedVia": "fish"
+}
