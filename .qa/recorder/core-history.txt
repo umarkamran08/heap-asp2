@@ -204,3 +204,6 @@ e8f89ddb824859de  assets/seti.woff
 dfb207d880ea49e8  engine.ts
 cea98aa602ed321b  ide/generator.ts
 ab0b45a3856413c0  ide/look-b.ts
+e91a8e96ff111746  ide/look-b.ts
+6cdae8a725fd2099  overlays/look-b.ts
+894e9d80f44ce1e4  overlays/browser-frame.ts

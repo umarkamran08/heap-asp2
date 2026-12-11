@@ -106,6 +106,21 @@ The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceG
   - an `evidence` checkpoint failed (the line played with nothing selected).
 - There is no automatic retake yet. The summary marks the clip for one.
 
+### Look B (opt-in, finding clips)
+A page opts in with `look: 'b'` in its `autorecorder/config/*.ts` entry (not on shape `doc-terminal`); every page without it records exactly as before. It always takes the v2 finding flow above, except:
+- **No Notepad on any level.** Order: doc → evidence → IDE → versions → demo, ending on the closing line after `result` (shape `doc`: after `evidence`). Scripts: VOICE §5e.
+- The doc and demo sit in a browser window frame; the taskbar differs.
+- The editor matches the owner's VS Code: Dark 2026 colours (`core/assets/vscode-dark-2026.json`), Consolas (Cascadia where it is not installed), 125% sizes, selection `#245c74` with only the cursor-end line number bright. The versions tab is the frontend `package.json`. Consolas is on Windows only, so final look-B takes are filmed on Windows runners (`qa-kit/ci/README.md`, *Windows filming*).
+
+Details: `qa-kit/recorder/README.md`, *Look B*.
+
+### Docs-only videos (look B)
+Clear to a first-time viewer in one watch. One problem per video; length and number of highlights as needed.
+- **Order:** what should happen → what's missing → what you'd see. Plain words; explain jargon with a real-life example.
+- **Proof:** mismatch → highlight both differing words; no code after an instruction → highlight it, rest the mouse on the gap; undefined name → highlight, quick-scroll 2–4 s (only scroll case); missing dependency → highlight the promise, then the code; wrong framework/platform/agent → one highlight.
+- **True:** say "on this page"; claim only what's shown or tested; never request unsupported code.
+- **Human:** same shape, varied wording, one "uh"/"umm", short ask.
+
 ## AUTORECORDER §3. Working clips (✅ pages)
 - **Every clip, ✅ and ❌/⚠️, shows `VERSIONS.md`:** the core appends it as the last IDE tab (scrolled ~3 s, never selected) unless the page lists it already; missing locally → skipped with a log line. No mark unless the script has a `versions` line (VOICE §4): then it gets a `versions` mark and holds until the line ends.
 

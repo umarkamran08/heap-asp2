@@ -38,6 +38,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | VOICE | VOICE §5c. Doc-only and doc-terminal clips (AUTORECORDER §2b shapes A and B) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §5b. Worked example (Google ADK React, Components page) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §5d. Scripts for the v2 finding flow (opt-in trial) | [packs/voice.md](packs/voice.md) |
+| VOICE | VOICE §5e. Scripts for look B (AUTORECORDER §2c) | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §6. Reuse | [packs/voice.md](packs/voice.md) |
 | VOICE | VOICE §7. Review and checks before handing a clip over | [packs/voice.md](packs/voice.md) |
 | REPORT | (intro) | [packs/report.md](packs/report.md) |

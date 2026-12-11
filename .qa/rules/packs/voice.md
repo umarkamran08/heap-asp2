@@ -102,6 +102,11 @@ Only for pages with `findingFlow: 'v2'` (AUTORECORDER §2c). Same voice and styl
 
 Allowed labels, required lines per level, the optional ones and the closing `+` rule: `narrate/v2-marks.json`, checked before the run (plan job) and after it (`narrate.py fit` → `voiceSync`).
 
+## VOICE §5e. Scripts for look B (AUTORECORDER §2c)
+As VOICE §5d, with no `notepad` line. The script file carries `"mix": "b", "speed": 0.9` (near-silent room, slightly slower speech; the speed is part of the saved audio's key, so changing it means new audio).
+
+Full clip: `doc`, `evidence` (one per spot), `ide`, `versions`, `demo`, `action`, `result`, then the closing `+`. One optional `added` line, only when the tester had to add code. A `+` whose line was dropped follows the last line that plays. Required and forbidden lines: `narrate/v2-marks.json` `looks.b`.
+
 ## VOICE §5b. Worked example (Google ADK React, Components page)
 Problem: the section has agent code for other frameworks only, no Google ADK agent. The tester added the ADK agent (`ADDED:`). Demo: asked for a component, nothing renders, the reply is plain text. Full ❌ clip, one way to write it:
 

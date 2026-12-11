@@ -1,0 +1,11 @@
+{
+ "text": "So an action with side effects is supposed to wait for the user's approval first.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.272,
+ "file": "26c1d5f2600e51824457b08dd37eedf3.mp3",
+ "clip": "AGENTSPEC-vue-14-GovernedActions",
+ "at": "evidence",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

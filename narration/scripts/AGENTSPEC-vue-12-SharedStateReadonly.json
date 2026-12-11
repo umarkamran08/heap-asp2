@@ -5,11 +5,11 @@
  "segments": [
   {
    "at": "doc",
-   "text": "I'm on the Agent Read-Only Context page, Agent Spec on Vue, and I wanted to report an issue. This snippet is supposed to tell the agent which workspace is open."
+   "text": "I'm on the Agent Read-Only Context page, Agent Spec on Vue, and I wanted to report an issue."
   },
   {
    "at": "ide",
-   "text": "So this is my project, and I have the page's code in here,"
+   "text": "So this is my project, and this snippet is supposed to tell the agent which workspace is open,"
   },
   {
    "at": "versions",

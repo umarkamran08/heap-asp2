@@ -79,6 +79,9 @@ Append-only log of when the owner decided what. The rule files state current beh
 | 2026-12-10 | AUTORECORDER §2a, VOICE §5 rule 8 | New order for combined failure videos: the main page's evidence in detail and then the covered pages (opened by clicking the docs sidebar, one short line each) all come in the doc step, then IDE and demo; the covered pages are never filmed after the demo. Supersedes the order and the shared line above. |
 | 2026-12-10 | AUTORECORDER §2b, REPORT §3 | A page that opens with "Not available for <framework> yet" and does not work is `N/A` + `Note: page says "Not available for <framework> yet".`, with no video, even when it prints some code (a page that works keeps its ✅). A `sameAs` row states its own issue under "Same issue as <main page>". |
 | 2026-12-11 | AUTORECORDER §2b, REPORT §3 | Reverses 2026-12-10's `N/A`: a page that says it is not available / not supported for the framework is `❌` + `Note: page says …`, no video. `N/A` stays only for overview pages. A quickstart that works only on the built-in agent is `⚠️`, as in the team doc (a short doc-only video). |
+| 2026-12-11 | AUTORECORDER §2c, VOICE §5e | Look B (`look: 'b'`) finding clips: no Notepad, the editor matches the owner's VS Code, scripts use `"mix":"b","speed":0.9`. Final takes are filmed on Windows runners (branch `win-film`, every push is paid) because Consolas can't be redistributed. |
+| 2026-12-11 | REPORT, `qa-kit/report` | Deliver the 1.2x version only, with the long silent agent wait cut. No finding numbers in the docs. |
+| 2026-12-11 | Flows A6, B2 | CI runs on `umarkamran08/<repo>`; the `MMMustafakamran` repos are private mirrors with Actions off. |
 | 2026-11-28 | AUTORECORDER §1 | Terminal only when it shows the error. A failed take ends on a terminal only when a server this take touched printed an error during the take (or crashed): a compile erro… |
 
 ## Dropped from the rule text when the rules were split (V2)

@@ -1,0 +1,11 @@
+{
+ "text": "And it says to model that approval as an interrupt. But, uh, Agent Spec agents can't pause a run like that, so the approval card would never render.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 11.36,
+ "file": "f0410f033bb6bd96f647ea8cd11d9947.mp3",
+ "clip": "AGENTSPEC-vue-14-GovernedActions",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

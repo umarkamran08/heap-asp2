@@ -34,8 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         include:   # pages: <page id>:<clip>
-          - {shard: 1, pages: "frontend-tools:AGENTSPEC-vue-07-FrontendTools tool-based:AGENTSPEC-vue-08-ToolBased mcp-apps:AGENTSPEC-vue-10-McpApps"}
-          - {shard: 2, pages: "shared-state-rendering:AGENTSPEC-vue-11-SharedStateRendering shared-state-readonly:AGENTSPEC-vue-12-SharedStateReadonly webmcp:AGENTSPEC-vue-15-WebMcp"}
+          - {shard: 1, pages: "shared-state-readonly:AGENTSPEC-vue-12-SharedStateReadonly"}
     env:
       PAGES: ${{ matrix.pages }}
     steps:
