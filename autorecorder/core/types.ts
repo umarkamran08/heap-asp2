@@ -155,6 +155,9 @@ export interface PageDefinition {
    */
   look?: 'b';
 
+  /** Look B: show the IDE's terminal panel. Only for a page whose finding shows in the terminal; default closed. */
+  ideTerminal?: boolean;
+
   /**
    * Shape `doc`: a URL the doc links to for a required piece, opened after the doc so its 404
    * shows (`dead-link` mark, plus a `dead-link` checkpoint ok when it answers HTTP >= 400).

@@ -32,6 +32,18 @@ export interface DocEvidenceItem {
    * Off by default: the tab is matched loosely and `text` anywhere on the page.
    */
   tabStrict?: boolean;
+  /**
+   * v2, opt-in: `text` is only the context; exactly this part of it (first occurrence) is drag-selected, and
+   * the hand gets there BEFORE the mark, so the spot is on screen when its line starts.
+   */
+  select?: string;
+  /** v2, opt-in: nothing new is selected; the hand moves to the empty space under `text` and rests there. */
+  pointBelow?: boolean;
+  /**
+   * v2, opt-in, with `select`: halfway through its line, one quick scroll over the whole page (~3 s: down to the
+   * end, up to the top, back to the highlighted text), to show that a name is nowhere else on it.
+   */
+  quickScroll?: boolean;
 }
 
 // The repo's map is kept by reference and read when a page records: entries added to it after
@@ -107,6 +119,10 @@ export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[
   console.log(`   🔎 v2: line first, then a quick travel to each faulty doc text (${items.length} spot(s))...`);
   for (const item of items) {
     try {
+      if (item.select || item.pointBelow) {
+        await preciseEvidence(page, item, item === items[0]);
+        continue;
+      }
       await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
       await voiceGate('evidence');
       // v2: the evidence keyframe is taken at the end of the highlight hold, not before the travel.
@@ -172,6 +188,136 @@ export async function highlightDocEvidenceV2(page: Page, items: DocEvidenceItem[
       console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
     }
   }
+}
+
+/** v2, `select` / `pointBelow` items: travel first, then the mark, then the exact drag (or the rest below). */
+async function preciseEvidence(page: Page, item: DocEvidenceItem, first = false): Promise<void> {
+  // The previous line ends on its own highlight; the doc line may still be running out under the first travel.
+  if (!first) await voiceGate('evidence');
+  if (!item.pointBelow) await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
+  const strict = !!(item.clickTab && item.tabStrict);
+  if (item.clickTab) await clickDocTab(page, item.clickTab, strict, true);
+  let target = (strict && (await findEvidence(page, item.text, true))) || (await findEvidence(page, item.text));
+  if (!target && (await revealHiddenMatch(page, item.text))) target = await findEvidence(page, item.text);
+  if (!target && (await openDetailsFor(page, item.text))) target = await findEvidence(page, item.text);
+  if (target && !item.pointBelow) {
+    // Already comfortably on screen: no scrolling.
+    const y = await textCentreY(target, item.text);
+    const vh = page.viewportSize()?.height ?? 900;
+    // Near the top of an unscrolled page (the subtitle): there is nothing left to scroll up.
+    const atTop = y != null && y > 60 + frameInset() && y < 300 + frameInset() && (await target.evaluate((n) => {
+      for (let e = n as HTMLElement | null; e; e = e.parentElement) if (e.scrollTop > 0) return false;
+      return window.scrollY === 0;
+    }).catch(() => false));
+    if (!atTop && (y == null || y < 150 + frameInset() || y > vh - 260)) await travelTo(page, target, item.text);
+  }
+  await voiceGate('evidence');
+  mark('evidence', item.select ?? item.text, { frame: false });
+  const scrollAt = Date.now() + voiceHoldMs('evidence', true) / 2;
+  void checkpoint('evidence', `doc shows "${item.text}"`, () => (target ? probeText(target) : null));
+  if (!target) {
+    console.warn(`   ⚠️ Evidence not found on the doc page ${page.url()}: "${item.text}"`);
+    await sleep(Math.max(800, voiceHoldMs('evidence')));
+    keyframe('evidence');
+    return;
+  }
+  if (item.pointBelow) {
+    const pt = await spaceBelow(target, item.text);
+    if (pt) await humanGlide(page, pt.x, pt.y);
+  } else {
+    await dragExact(page, target, item.text, item.select!);
+  }
+  let until = Date.now() + Math.max(1500, voiceHoldMs('evidence'));
+  const hold = async (t: number): Promise<void> => {
+    if (item.pointBelow) await sleep(Math.max(0, t - Date.now())); // a resting hand
+    else await holdWithMotion(page, t);
+  };
+  if (item.quickScroll && !item.pointBelow) {
+    await hold(Math.max(scrollAt, Date.now() + 1000));
+    await quickScroll(page, target);
+    until = Math.max(until, Date.now() + 1500);
+  }
+  await hold(until - 1000);
+  const sel = await page.evaluate(() => (window.getSelection()?.toString() ?? '').trim()).catch(() => '');
+  console.log(`   ✔ held selection: "${sel}" cursor ${JSON.stringify(getGlobalCursorPos())}`);
+  if (!item.pointBelow && sel !== item.select) console.warn(`   ⚠️ v2: selection is "${sel}", wanted "${item.select}"`);
+  await keyframeNow('evidence');
+  await hold(until);
+}
+
+const QUICK_SCROLL_MS = 2800;
+
+/**
+ * `quickScroll`: wheel the whole page in ~3 s and end where it started. Each wheel event covers the distance
+ * due by the clock, so a slow (CI) browser sends fewer, larger ones instead of taking longer. Never throws.
+ */
+async function quickScroll(page: Page, target: Locator): Promise<void> {
+  try {
+    const pt = (await pageWheelPoint(page)) ?? (await articlePoint(page));
+    await humanGlide(page, pt.x, pt.y);
+    const pos = (): Promise<{ top: number; max: number } | null> =>
+      page
+        .evaluate((p) => {
+          const art = document.querySelector('article') ?? document.querySelector('main');
+          for (let e = (art ?? document.elementFromPoint(p.x, p.y)) as HTMLElement | null; e; e = e.parentElement) {
+            if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.clientHeight >= innerHeight * 0.7) {
+              return { top: e.scrollTop, max: e.scrollHeight - e.clientHeight };
+            }
+          }
+          const d = document.scrollingElement;
+          return d ? { top: d.scrollTop, max: d.scrollHeight - d.clientHeight } : null;
+        }, pt)
+        .catch(() => null);
+    const from = await pos();
+    if (!from || from.max < 200) return console.warn('   ⚠️ quick scroll: the page does not scroll, skipped');
+    const t0 = Date.now();
+    const down = from.max - from.top;
+    let at = from.top;
+    for (let f = 0; f < 1; ) {
+      await sleep(16);
+      f = Math.min(1, (Date.now() - t0) / QUICK_SCROLL_MS);
+      const s = 2 * from.max * f * f * (3 - 2 * f); // px travelled so far, easing in and out
+      const due = Math.round(f >= 1 ? from.top : s <= down ? from.top + s : s <= down + from.max ? from.max - (s - down) : s - down - from.max);
+      if (due !== at) await page.mouse.wheel(0, due - at);
+      at = due;
+    }
+    // Let it come to rest, then bring it back to exactly where the highlight was.
+    for (let i = 0; i < 5; i++) {
+      await settled(target);
+      const now = await pos();
+      if (!now || Math.abs(now.top - from.top) < 4) break;
+      await page.mouse.wheel(0, from.top - now.top);
+      await sleep(150);
+    }
+    console.log(`   ⏱️ quick scroll: ${Math.round(from.max)} px page, ${((Date.now() - t0) / 1000).toFixed(1)}s, back to ${Math.round((await pos())?.top ?? -1)}/${Math.round(from.top)}`);
+  } catch (e) {
+    console.warn(`   ⚠️ quick scroll failed: ${String(e).slice(0, 120)}`);
+  }
+}
+
+/** A plain drag over exactly `part` inside `text`: no overshoot, no widening to the line. */
+async function dragExact(page: Page, target: Locator, text: string, part: string): Promise<void> {
+  const pts = await locateText(target, text, part);
+  if (!pts) return;
+  await humanGlide(page, pts.sx - 1, pts.sy);
+  await sleep(200 + rand() * 200);
+  await page.mouse.down();
+  await humanGlide(page, pts.ex + 1, pts.ey, undefined, { drag: true });
+  await sleep(120);
+  await page.mouse.up();
+}
+
+/** The middle of the gap between the block holding `text` and what follows it, about under the line's end. */
+async function spaceBelow(target: Locator, text: string): Promise<{ x: number; y: number } | null> {
+  const pts = await locateText(target, text);
+  const gap = await target
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const next = el.nextElementSibling?.getBoundingClientRect();
+      return { left: r.left, y: next && next.top > r.bottom ? (r.bottom + next.top) / 2 : r.bottom + 10 };
+    })
+    .catch(() => null);
+  return pts && gap ? { x: gap.left + (pts.ex - gap.left) * 0.6, y: gap.y } : null;
 }
 
 /** v2: open the closed <details> callout that holds `text` (travel to its summary, click). True if opened. */
@@ -274,7 +420,9 @@ async function clickDocTab(page: Page, label: string, strict = false, fast = fal
     for (const part of label.split(' > ')) await clickDocTab(page, part.trim(), strict, fast);
     return;
   }
-  const tab = page.getByRole('tab', strict ? { name: label, exact: true } : { name: label }).first();
+  let tab = page.getByRole('tab', strict ? { name: label, exact: true } : { name: label }).first();
+  // An option card ("Custom graph / Prebuilt agent") is a radio in a <label>, not a tab.
+  if (!(await tab.count())) tab = page.locator('[role="radiogroup"] label').filter({ hasText: label }).first();
   let box = (await tab.count()) ? await tab.boundingBox().catch(() => null) : null;
   if (!box) {
     console.warn(`   ⚠️ Doc tab not found: "${label}"`);
@@ -296,7 +444,7 @@ async function clickDocTab(page: Page, label: string, strict = false, fast = fal
  * Look B: the page title drag-selected under the `doc` line, as a person names the page they are on,
  * then held until that line ends. Nothing is selected when there is no visible title. Never throws.
  */
-export async function selectDocTitle(page: Page): Promise<void> {
+export async function selectDocTitle(page: Page, first?: DocEvidenceItem): Promise<void> {
   if (isFast()) return;
   try {
     const h1 = page.locator('h1:visible').first();
@@ -304,7 +452,14 @@ export async function selectDocTitle(page: Page): Promise<void> {
     if (!text || text.split(/\s/).length > 12) return;
     await sleep(400 + rand() * 400);
     await dragSelect(page, h1, text);
-    await holdWithMotion(page, Date.now() + Math.min(9000, Math.max(800, voiceLeftMs('doc'))));
+    // A `select` page leaves before the line ends, so the travel to its first spot runs under the voice: longer for a far one.
+    let leaveEarlyMs = 0;
+    if (first?.select) {
+      const el = await findEvidence(page, first.text).catch(() => null);
+      const y = el ? await textCentreY(el, first.text).catch(() => null) : null;
+      leaveEarlyMs = y == null || Math.abs(y - (page.viewportSize()?.height ?? 900) / 2) > TOC_JUMP_PX ? 5500 : 2500;
+    }
+    await holdWithMotion(page, Date.now() + Math.min(9000, Math.max(800, voiceLeftMs('doc') - leaveEarlyMs)));
     await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
   } catch (e) {
     console.warn(`   ⚠️ Doc title not selected: ${String(e).slice(0, 120)}`);
@@ -557,10 +712,10 @@ async function settled(target: Locator): Promise<void> {
 
 interface TextSpan { sx: number; sy: number; ex: number; ey: number }
 
-async function locateText(target: Locator, text: string): Promise<TextSpan | null> {
+async function locateText(target: Locator, text: string, part?: string): Promise<TextSpan | null> {
   // Plain loops only: tsx's `__name` helper does not exist inside the page.
   return target
-    .evaluate((el, needle) => {
+    .evaluate((el, [needle, partOf]) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const nodes: Text[] = [];
       let full = '';
@@ -579,10 +734,13 @@ async function locateText(target: Locator, text: string): Promise<TextSpan | nul
         flat += ws ? ' ' : full[i];
         map.push(i);
       }
-      const want = needle.replace(/\s+/g, ' ').trim();
+      const want = needle!.replace(/\s+/g, ' ').trim();
+      const at = partOf ? want.indexOf(partOf) : 0;
+      if (at < 0) return null;
+      const len = partOf ? partOf.length : want.length;
       for (let fat = flat.indexOf(want); fat >= 0; fat = flat.indexOf(want, fat + 1)) {
         const rects: DOMRect[] = [];
-        for (const pos of [map[fat], map[fat + want.length - 1]]) {
+        for (const pos of [map[fat + at], map[fat + at + len - 1]]) {
           let acc = 0;
           for (const node of nodes) {
             if (pos < acc + node.data.length) {
@@ -602,7 +760,7 @@ async function locateText(target: Locator, text: string): Promise<TextSpan | nul
         }
       }
       return null;
-    }, text)
+    }, [text, part] as [string, string | undefined])
     .catch((err) => {
       console.warn(`   ⚠️ locateText failed: ${String(err).slice(0, 160)}`);
       return null;
@@ -753,6 +911,14 @@ async function lineSpan(target: Locator, text: string): Promise<TextSpan | null>
         if (!(r.width > 0 && r.height > 0)) continue;
         if (Math.abs(r.top - rz.top) > 3) break;
         if (!/\s/.test(full[i])) eBox = r;
+      }
+      // A line that runs past its code box's own horizontal scroll: a drag let go outside the box selects the
+      // rest of the page (heap-ntg4 hitl, 2026-12-11). Keep to the evidence text then.
+      for (let e: HTMLElement | null = el as HTMLElement; e && e !== document.body; e = e.parentElement) {
+        const ox = getComputedStyle(e).overflowX;
+        if ((ox !== 'auto' && ox !== 'scroll') || e.scrollWidth <= e.clientWidth + 1) continue;
+        const b = e.getBoundingClientRect();
+        if (eBox.right > b.right - 12 || sBox.left < b.left) return null;
       }
       return { sx: sBox.left + 1, sy: sBox.top + sBox.height / 2, ex: eBox.right - 1, ey: eBox.top + eBox.height / 2 };
     }, text)

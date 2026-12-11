@@ -844,7 +844,7 @@ export class RecordingEngine {
       }
 
       // v2: the doc line covers the settle; the first evidence line starts when it ends, not after a full 6 s wait.
-      if (isLookB()) await selectDocTitle(page); // look B: the title under the doc line, then on to the spot
+      if (isLookB()) await selectDocTitle(page, evidence[0]); // look B: the title under the doc line, then on to the spot
       else if (isFlowV2()) await Promise.race([hydration, sleep(Math.max(800, voiceHoldMs('doc')))]);
       else if (!(await hydration)) {
         console.warn(`   ⚠️ Doc page height still changing after 6s; scrolling anyway.`);
@@ -1041,7 +1041,7 @@ export class RecordingEngine {
     const taken = tabs.map((t) => t.filePath);
     const room = Math.max(0, 6 - tabs.length);
     return {
-      panel: { prompt, command, lines: command ? frontendLogLines(this.rootDir, port) : [] },
+      panel: config.ideTerminal ? { prompt, command, lines: command ? frontendLogLines(this.rootDir, port) : [] } : undefined,
       openTabs: siblingTabs(this.rootDir, fe, taken).slice(0, Math.min(room, Math.max(1, 5 - tabs.length))),
       tree: treeExtras(this.rootDir, fe),
     };

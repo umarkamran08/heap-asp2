@@ -769,8 +769,13 @@
     "level": 2,
     "evidence": [
      {
+      "text": "others should be blocked or paused for user approval",
+      "select": "others should be blocked or paused for user approval"
+     },
+     {
       "text": "If your runtime can pause an agent run, model the approval as an interrupt.",
-      "caption": "No Agent Spec agent for the approval on the page"
+      "caption": "No Agent Spec agent for the approval on the page",
+      "select": "If your runtime can pause an agent run, model the approval as an interrupt."
      }
     ],
     "note": [

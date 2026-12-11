@@ -37,6 +37,8 @@ const stroke = (w = 1.8, c = C.icon): string =>
 const ICON = {
   chevron: `<svg width="18" height="18" viewBox="0 0 20 20" ${stroke(2)}><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>`,
   globe: `<svg width="18" height="18" viewBox="0 0 20 20" ${stroke(1.5, '#b9c2c8')}><circle cx="10" cy="10" r="7.6"/><path d="M2.4 10h15.2M10 2.4c2.6 2.6 2.6 12.6 0 15.2M10 2.4c-2.6 2.6-2.6 12.6 0 15.2"/></svg>`,
+  // Chrome's own mark in one colour, as on a real New Tab.
+  chrome: `<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.6" fill="${C.bright}"/><g stroke="${C.pill}" stroke-width="1.5" fill="none"><circle cx="9" cy="9" r="4.2"/><path d="M9 4.8h8.6"/><path d="M9 4.8h8.6" transform="rotate(120 9 9)"/><path d="M9 4.8h8.6" transform="rotate(240 9 9)"/></g></svg>`,
   close: `<svg width="16" height="16" viewBox="0 0 16 16" ${stroke(1.5, C.text)}><path d="m4 4 8 8M12 4l-8 8"/></svg>`,
   plus: `<svg width="18" height="18" viewBox="0 0 18 18" ${stroke(1.6, C.text)}><path d="M9 3.5v11M3.5 9h11"/></svg>`,
   min: `<svg width="14" height="14" viewBox="0 0 14 14"><path d="M1 7.5h12" stroke="${C.icon}" stroke-width="1.2"/></svg>`,
@@ -113,7 +115,7 @@ export function frameBuilderJs(S: FrameStatic): string {
     `<span class="ts">${ICON.chevron}</span><div class="tabs">` +
     tab('tab-docs', fav, '') +
     tab('tab-demo', S.demoFavicon ? `<img src="${S.demoFavicon}" width="18" height="18" style="display:block">` : ICON.globe, '') +
-    tab('tab-new', '', 'New Tab') +
+    tab('tab-new', ICON.chrome, 'New Tab') +
     `<span class="nt">${ICON.plus}</span></div>` +
     `<div class="gm">${ICON.gemini}<span>Ask Gemini</span></div>` +
     `<div class="wc"><span>${ICON.min}</span><span>${ICON.max}</span><span>${ICON.x}</span></div>` +

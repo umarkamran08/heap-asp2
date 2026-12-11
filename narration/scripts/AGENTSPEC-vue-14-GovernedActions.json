@@ -9,11 +9,15 @@
   },
   {
    "at": "evidence",
-   "text": "It says here to pause the agent for the approval, but, uh, there's no Agent Spec agent anywhere on the page."
+   "text": "So an action with side effects is supposed to wait for the user's approval first."
+  },
+  {
+   "at": "evidence#2",
+   "text": "And it says to model that approval as an interrupt. But, uh, Agent Spec agents can't pause a run like that, so the approval card would never render."
   },
   {
    "at": "+",
-   "text": "So please add the agent for it. Thank you."
+   "text": "So please say that this way isn't supported. Thank you."
   }
  ]
 }
