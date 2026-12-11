@@ -322,8 +322,8 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-07-FrontendTools",
-     "loom": "https://www.loom.com/share/c52740f3f1384f7cb469e03c71bfe0ae",
-     "filmed": "2026-12-10",
+     "loom": "https://www.loom.com/share/27c094306f0e499a88f2b78005947b05",
+     "filmed": "2026-12-11",
      "narration": "narration/scripts/AGENTSPEC-vue-07-FrontendTools.json"
     }
    ],
@@ -371,8 +371,8 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-08-ToolBased",
-     "loom": "https://www.loom.com/share/5c39da020e03456d90477bcceef3e92e",
-     "filmed": "2026-12-10",
+     "loom": "https://www.loom.com/share/57505fab96a048e6826f072b9c06b9ff",
+     "filmed": "2026-12-11",
      "narration": "narration/scripts/AGENTSPEC-vue-08-ToolBased.json"
     }
    ],
@@ -479,9 +479,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-10-McpApps",
-     "loom": "https://www.loom.com/share/6fa68d7d54f44354823908cc55cbcefe",
+     "loom": "https://www.loom.com/share/37ccc1bee2aa451c946a730d905c9f43",
      "narration": "narration/scripts/AGENTSPEC-vue-10-McpApps.json",
-     "filmed": "2026-12-10"
+     "filmed": "2026-12-11"
     }
    ],
    "review": {
@@ -553,9 +553,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-11-SharedStateRendering",
-     "loom": "https://www.loom.com/share/18dc0b85c1854c8bbc8e3d2d337cf602",
+     "loom": "https://www.loom.com/share/03f7bb7a96a549dcbdcf261656e112c7",
      "narration": "narration/scripts/AGENTSPEC-vue-11-SharedStateRendering.json",
-     "filmed": "2026-12-10"
+     "filmed": "2026-12-11"
     }
    ],
    "review": {
@@ -570,6 +570,7 @@
     "evidence": [
      {
       "text": "A click handler can push a new value that the agent reads on its next turn",
+      "select": "A click handler can push a new value that the agent reads on its next turn",
       "caption": "Agent Spec agent never sees the app state (FINDINGS.md #4)"
      }
     ],
@@ -624,9 +625,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
-     "loom": "https://www.loom.com/share/db3e7740a5214e31bf447014bd82932f",
+     "loom": "https://www.loom.com/share/dc2aea2d16a3420e8c533fba8fcb47f2",
      "narration": "narration/scripts/AGENTSPEC-vue-12-SharedStateReadonly.json",
-     "filmed": "2026-12-10"
+     "filmed": "2026-12-11"
     }
    ],
    "review": {
@@ -641,6 +642,11 @@
     "evidence": [
      {
       "text": "The agent sees them on every turn through the runtime's context injection",
+      "select": "The agent sees them on every turn through the runtime's context injection"
+     },
+     {
+      "text": "The Built-in Agent adds each entry to its system prompt. A Python LangChain agent adds the entries through CopilotKitMiddleware.",
+      "select": "The Built-in Agent adds each entry to its system prompt. A Python LangChain agent adds the entries through CopilotKitMiddleware.",
       "caption": "No Agent Spec context wiring (FINDINGS.md #5)"
      }
     ],
@@ -753,9 +759,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-14-GovernedActions",
-     "loom": "https://www.loom.com/share/4c864445b263452cab21e1dbdcd61a2f",
+     "loom": "https://www.loom.com/share/42775f2b81e14c43bfd29228f324a8c8",
      "narration": "narration/scripts/AGENTSPEC-vue-14-GovernedActions.json",
-     "filmed": "2026-12-10"
+     "filmed": "2026-12-11"
     }
    ],
    "review": {
@@ -769,8 +775,13 @@
     "level": 2,
     "evidence": [
      {
+      "text": "others should be blocked or paused for user approval",
+      "select": "others should be blocked or paused for user approval"
+     },
+     {
       "text": "If your runtime can pause an agent run, model the approval as an interrupt.",
-      "caption": "No Agent Spec agent for the approval on the page"
+      "caption": "No Agent Spec agent for the approval on the page",
+      "select": "If your runtime can pause an agent run, model the approval as an interrupt."
      }
     ],
     "note": [
@@ -800,8 +811,8 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-15-WebMcp",
-     "loom": "https://www.loom.com/share/a1510463f0c444b4aab596c090f64968",
-     "filmed": "2026-12-10",
+     "loom": "https://www.loom.com/share/f909f3d5b9b444ecae0fd3b7efd5f53d",
+     "filmed": "2026-12-11",
      "narration": "narration/scripts/AGENTSPEC-vue-15-WebMcp.json"
     }
    ],

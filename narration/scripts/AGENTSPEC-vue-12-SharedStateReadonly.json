@@ -1,36 +1,24 @@
 {
  "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "page": "shared-state-readonly",
  "mix": "b",
  "speed": 0.9,
  "segments": [
   {
    "at": "doc",
-   "text": "I'm on the Agent Read-Only Context page, Agent Spec on Vue, and I wanted to report an issue. This snippet is supposed to tell the agent which workspace is open."
+   "text": "I'm on the Agent Read-Only Context page, Agent Spec on Vue, and I wanted to report an issue."
   },
   {
-   "at": "ide",
-   "text": "So this is my project, and I have the page's code in here,"
+   "at": "evidence",
+   "text": "So the agent's supposed to see whatever you share here, on every turn."
   },
   {
-   "at": "versions",
-   "text": "and these are the CopilotKit versions I'm on."
-  },
-  {
-   "at": "demo",
-   "text": "So moving to the demo,"
-  },
-  {
-   "at": "action",
-   "text": "if I ask it which workspace I'm in right now, it should say northstar."
-  },
-  {
-   "at": "result",
-   "text": "Uh, it replies, but as you can see it doesn't know the workspace."
+   "at": "evidence#2",
+   "text": "It explains how that works for the built-in agent and LangChain, but, uh, there's nothing for Agent Spec."
   },
   {
    "at": "+",
-   "text": "So please check this one. Thank you."
+   "text": "So you don't know what your agent needs. Please add that. Thank you."
   }
- ],
- "page": "shared-state-readonly"
+ ]
 }

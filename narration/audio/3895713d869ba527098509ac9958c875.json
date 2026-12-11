@@ -1,0 +1,11 @@
+{
+ "text": "So if you change something in the app, the agent's supposed to read it on its next turn.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.839,
+ "file": "3895713d869ba527098509ac9958c875.mp3",
+ "clip": "AGENTSPEC-vue-11-SharedStateRendering",
+ "at": "evidence",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

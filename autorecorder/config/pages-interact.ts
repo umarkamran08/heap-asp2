@@ -9,6 +9,7 @@ export const PAGES_INTERACT: PageDefinition[] = [
   {
     id: 'shared-state-rendering', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Render agent state in your app (Vue)', videoName: 'SharedStateRendering', videoFile: '11-SharedStateRendering',
     docPath: 'shared-state/rendering-in-app', route: '/shared-state-rendering',
+    shape: 'doc', // AUTORECORDER §2b shape A: doc + evidence only (owner 2026-12-11)
     ideFile: `${C}/rendering/Canvas.vue`, startLine: 1, endLine: 53,
     prompt: 'Mark the prototype item as done.', // the doc's own check step (FINDINGS.md #4)
     waitAfterPromptMs: 8000,
@@ -18,6 +19,7 @@ export const PAGES_INTERACT: PageDefinition[] = [
   {
     id: 'shared-state-readonly', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Agent Read-Only Context (Vue)', videoName: 'SharedStateReadonly', videoFile: '12-SharedStateReadonly',
     docPath: 'shared-state/agent-readonly', route: '/shared-state-readonly',
+    shape: 'doc', // AUTORECORDER §2b shape A: doc + evidence only (owner 2026-12-11)
     ideFile: `${C}/readonly/WorkspaceContext.vue`, startLine: 1, endLine: 15,
     prompt: 'Which workspace am I in right now?',
     waitAfterPromptMs: 3000,

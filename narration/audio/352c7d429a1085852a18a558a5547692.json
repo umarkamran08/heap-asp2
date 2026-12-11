@@ -1,0 +1,11 @@
+{
+ "text": "So you don't know what your agent needs. Please add that. Thank you.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.633,
+ "file": "352c7d429a1085852a18a558a5547692.mp3",
+ "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
+ "at": "+",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

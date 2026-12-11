@@ -36,3 +36,5 @@ tools/__pycache__/
 autorecorder/node_modules/
 # generated at start by backend/make_agent_json.py (start-all.sh)
 backend/agent.json
+# local scratch output of the plan check (evidence_check.mjs / versions.mjs); files already tracked stay tracked
+plan-out/
