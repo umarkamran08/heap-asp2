@@ -13,7 +13,7 @@
    "text": "So if you change something in the app, the agent's supposed to read it on its next turn."
   },
   {
-   "at": "also",
+   "at": "+",
    "text": "But the Shared State page says, uh, Agent Spec doesn't have shared state. And the other page never mentions it."
   },
   {
