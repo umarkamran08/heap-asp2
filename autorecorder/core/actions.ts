@@ -40,6 +40,7 @@ export class AgentSilentError extends Error {
 /**
  * How long a reply may sit unchanged while the chat still says it is running before it counts as
  * finished anyway (a run flag that never clears). Always inside the stream cap (replyStreamMs).
+ * A page's runQuietMs, when larger, raises it (waitForReply).
  */
 const BUSY_GRACE_MS = 20_000;
 
@@ -322,7 +323,9 @@ async function waitForReply(
         // Stable for 4 consecutive checks (1.6s) and the chat no longer running: finished. A run
         // flag that never clears (seen on broken agents) is not waited out forever: after
         // BUSY_GRACE_MS of nothing changing the reply counts as finished anyway.
-        if (stableCount >= 4 && (!snap.busy || Date.now() - stableSince >= BUSY_GRACE_MS)) {
+        // A page that raised runQuietMs (a slow tool-calling agent whose tool rows don't change
+        // the text, ANTIGRAVITY-react-01-Quickstart 2026-12-14: cut at 20 s still busy) gets that grace too.
+        if (stableCount >= 4 && (!snap.busy || Date.now() - stableSince >= Math.max(BUSY_GRACE_MS, quietMs))) {
           observed.chars = currentText.length;
           settled = true;
           logStep('reply-finished', { chars: currentText.length });
