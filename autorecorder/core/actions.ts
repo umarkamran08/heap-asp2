@@ -769,7 +769,8 @@ export const runStandardAction: PageActionHandler = async (
     config.waitAfterPromptMs ?? 4000,
     sinceMsgCount,
     DEFAULT_ASSISTANT_MESSAGE_SELECTOR,
-    { startTimeoutMs: ctx.timeouts.replyStartMs, streamTimeoutMs: ctx.timeouts.replyStreamMs },
+    // Per-page runQuietMs must reach the wait too (it fell back to the project default, 2026-12-14).
+    { startTimeoutMs: ctx.timeouts.replyStartMs, streamTimeoutMs: ctx.timeouts.replyStreamMs, quietMs: ctx.timeouts.runQuietMs },
   ).catch((e) => {
     // A page whose render step already failed has its defect; the silence is a consequence, not a second one.
     if (!rendered && demo.render?.required) return { startedAfterMs: 0, chars: 0, streamTimedOut: false };
