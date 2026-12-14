@@ -1,0 +1,196 @@
+{
+  "checkedAt": "2026-12-09T07:32:53.473Z",
+  "root": "vue/agent-spec",
+  "state": "drift",
+  "unknown": [],
+  "pages": [
+    {
+      "docPath": "",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "custom-look-and-feel/headless-ui",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/custom-look-and-feel/headless-ui",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "custom-look-and-feel/slots",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/custom-look-and-feel/slots",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "frontend-tools",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/frontend-tools",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "generative-ui/mcp-apps",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/generative-ui/mcp-apps",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "generative-ui/state-rendering",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/generative-ui/state-rendering",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "generative-ui/tool-based",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/generative-ui/tool-based",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "generative-ui/tool-rendering",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/generative-ui/tool-rendering",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "headless-threads",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/headless-threads",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "human-in-the-loop",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/human-in-the-loop",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "human-in-the-loop/governed-actions",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/human-in-the-loop/governed-actions",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "human-in-the-loop/headless",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/human-in-the-loop/headless",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "human-in-the-loop/useInterrupt",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/human-in-the-loop/useInterrupt",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "langgraph",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/langgraph",
+      "tracked": true,
+      "active": false,
+      "state": "same"
+    },
+    {
+      "docPath": "multi-agent/subagents",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/multi-agent/subagents",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "prebuilt-components",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/prebuilt-components",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "prebuilt-components/copilot-threads-drawer",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/prebuilt-components/copilot-threads-drawer",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "shared-state",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/shared-state",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "shared-state/agent-readonly",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/shared-state/agent-readonly",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "shared-state/rendering-in-app",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/shared-state/rendering-in-app",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "shared-state/streaming",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/shared-state/streaming",
+      "tracked": true,
+      "active": true,
+      "state": "same"
+    },
+    {
+      "docPath": "wayflow",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/wayflow",
+      "tracked": true,
+      "active": false,
+      "state": "same"
+    },
+    {
+      "docPath": "webmcp",
+      "url": "https://docs.copilotkit.ai/vue/agent-spec/webmcp",
+      "tracked": true,
+      "active": true,
+      "state": "changed",
+      "kinds": [
+        "code",
+        "structure"
+      ],
+      "severity": "HIGH",
+      "added": 113,
+      "removed": 127
+    }
+  ],
+  "sidebar": {
+    "added": [],
+    "removed": [],
+    "renamed": []
+  },
+  "reach": [],
+  "newPages": [],
+  "deadLinks": [],
+  "held": [
+    {
+      "docPath": "webmcp",
+      "ids": [],
+      "reasons": [
+        "HIGH code, structure (+113 / -127)"
+      ],
+      "labels": [
+        "WebMCP"
+      ]
+    }
+  ]
+}

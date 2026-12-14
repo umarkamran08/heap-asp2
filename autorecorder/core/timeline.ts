@@ -369,7 +369,11 @@ export function checkpoint(
 }
 
 /** Generative-UI surfaces as CopilotKit renders them (data attribute on React, class on A2UI). */
-export const SURFACE_SELECTOR = '[data-generative-ui-surface], .a2ui-surface';
+// v2 generativeUI (react-core 1.90-1.92) marks its surfaces data-generative-ui-root / -chat-surface, not
+// data-generative-ui-surface: without them a component-only reply (Standard catalog pages, CI 49290724866,
+// 49312926660) counted as nothing rendered with the component on screen.
+export const SURFACE_SELECTOR =
+  '[data-generative-ui-surface], [data-generative-ui-root], [data-generative-ui-chat-surface], .a2ui-surface';
 /** Checkpoint labels whose observation is checked for visible content (surface, surface#2, a2ui-surface ...). */
 const SURFACE_LABEL = /(^|[-_])surface(s)?($|[-_#])/i;
 

@@ -1,0 +1,54 @@
+{
+ "root": "vue/agent-spec",
+ "pages": {
+  "/vue/agent-spec": [
+   "/vue/agent-spec/backend/copilot-runtime",
+   "/vue/agent-spec/inspector"
+  ],
+  "/vue/agent-spec/frontend-tools": [],
+  "/vue/agent-spec/webmcp": [
+   "/vue/agent-spec/frontend-tools"
+  ],
+  "/vue/agent-spec/multi-agent/subagents": [
+   "/vue/agent-spec/shared-state",
+   "/vue/agent-spec/shared-state/streaming"
+  ],
+  "/vue/agent-spec/prebuilt-components": [],
+  "/vue/agent-spec/custom-look-and-feel/slots": [],
+  "/vue/agent-spec/custom-look-and-feel/headless-ui": [],
+  "/vue/agent-spec/prebuilt-components/copilot-threads-drawer": [],
+  "/vue/agent-spec/headless-threads": [
+   "/vue/agent-spec/intelligence/quickstart",
+   "/vue/agent-spec/intelligence/self-hosting",
+   "/vue/agent-spec/intelligence/threads-explained",
+   "/vue/agent-spec/threads-import"
+  ],
+  "/vue/agent-spec/generative-ui/mcp-apps": [],
+  "/vue/agent-spec/generative-ui/tool-based": [],
+  "/vue/agent-spec/generative-ui/tool-rendering": [],
+  "/vue/agent-spec/generative-ui/state-rendering": [],
+  "/vue/agent-spec/shared-state": [],
+  "/vue/agent-spec/shared-state/rendering-in-app": [],
+  "/vue/agent-spec/shared-state/streaming": [],
+  "/vue/agent-spec/shared-state/agent-readonly": [],
+  "/vue/agent-spec/human-in-the-loop": [],
+  "/vue/agent-spec/human-in-the-loop/useInterrupt": [
+   "/vue/agent-spec/human-in-the-loop"
+  ],
+  "/vue/agent-spec/human-in-the-loop/headless": [
+   "/vue/agent-spec/human-in-the-loop/useInterrupt"
+  ],
+  "/vue/agent-spec/human-in-the-loop/governed-actions": [],
+  "/vue/agent-spec/langgraph": [
+   "/vue/agent-spec/frontend-tools",
+   "/vue/agent-spec/quickstart"
+  ],
+  "/vue/agent-spec/wayflow": [
+   "/vue/agent-spec/frontend-tools",
+   "/vue/agent-spec/quickstart"
+  ],
+  "/vue/agent-spec/build-with-agents": [],
+  "/vue/agent-spec/community-frameworks": [],
+  "/vue/agent-spec/telemetry": []
+ }
+}

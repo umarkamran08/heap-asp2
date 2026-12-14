@@ -1,0 +1,140 @@
+{
+ "root": "vue/agent-spec",
+ "pages": [
+  {
+   "url": "/vue/agent-spec",
+   "name": "Quickstart",
+   "group": "Search⌘K"
+  },
+  {
+   "url": "/vue/agent-spec/build-with-agents",
+   "name": "Build with agents",
+   "group": "Search⌘K"
+  },
+  {
+   "url": "/vue/agent-spec/intelligence/overview",
+   "name": "Intelligence",
+   "group": "Search⌘K"
+  },
+  {
+   "url": "/vue/agent-spec/frontend-tools",
+   "name": "Frontend Tools",
+   "group": "Basics > Threads"
+  },
+  {
+   "url": "/vue/agent-spec/webmcp",
+   "name": "WebMCP",
+   "group": "Interactivity > Human-in-the-loop"
+  },
+  {
+   "url": "/vue/agent-spec/multi-agent/subagents",
+   "name": "Sub-agents",
+   "group": "Agent capabilities > Agent Spec"
+  },
+  {
+   "url": "/vue/agent-spec/telemetry",
+   "name": "Open-source telemetry",
+   "group": "Other > Troubleshooting"
+  },
+  {
+   "url": "/vue/agent-spec/community-frameworks",
+   "name": "Community frameworks",
+   "group": "Other > Troubleshooting"
+  },
+  {
+   "url": "/vue/agent-spec/prebuilt-components",
+   "name": "Prebuilt Components",
+   "group": "Basics > Chat"
+  },
+  {
+   "url": "/vue/agent-spec/custom-look-and-feel/slots",
+   "name": "Slots (Subcomponents)",
+   "group": "Basics > Custom Look and Feel"
+  },
+  {
+   "url": "/vue/agent-spec/custom-look-and-feel/headless-ui",
+   "name": "Fully Headless UI",
+   "group": "Basics > Custom Look and Feel"
+  },
+  {
+   "url": "/vue/agent-spec/prebuilt-components/copilot-threads-drawer",
+   "name": "Threads Drawer",
+   "group": "Basics > Threads"
+  },
+  {
+   "url": "/vue/agent-spec/headless-threads",
+   "name": "Headless Threads",
+   "group": "Basics > Threads"
+  },
+  {
+   "url": "/vue/agent-spec/generative-ui/mcp-apps",
+   "name": "MCP Apps",
+   "group": "Generative UI > Open-ended"
+  },
+  {
+   "url": "/vue/agent-spec/generative-ui/tool-based",
+   "name": "Components as Tools",
+   "group": "Generative UI > Controlled"
+  },
+  {
+   "url": "/vue/agent-spec/generative-ui/tool-rendering",
+   "name": "Tool Call Rendering",
+   "group": "Generative UI > Controlled"
+  },
+  {
+   "url": "/vue/agent-spec/generative-ui/state-rendering",
+   "name": "State Rendering",
+   "group": "Generative UI > Controlled"
+  },
+  {
+   "url": "/vue/agent-spec/shared-state",
+   "name": "Shared State",
+   "group": "Interactivity > Shared state"
+  },
+  {
+   "url": "/vue/agent-spec/shared-state/rendering-in-app",
+   "name": "Render agent state in your app",
+   "group": "Interactivity > Shared state"
+  },
+  {
+   "url": "/vue/agent-spec/shared-state/streaming",
+   "name": "State Streaming",
+   "group": "Interactivity > Shared state"
+  },
+  {
+   "url": "/vue/agent-spec/shared-state/agent-readonly",
+   "name": "Agent Read-Only Context",
+   "group": "Interactivity > Shared state"
+  },
+  {
+   "url": "/vue/agent-spec/human-in-the-loop",
+   "name": "HITL Overview",
+   "group": "Interactivity > Human-in-the-loop"
+  },
+  {
+   "url": "/vue/agent-spec/human-in-the-loop/useInterrupt",
+   "name": "Pausing the Agent for Input",
+   "group": "Interactivity > Human-in-the-loop"
+  },
+  {
+   "url": "/vue/agent-spec/human-in-the-loop/headless",
+   "name": "Headless Interrupts",
+   "group": "Interactivity > Human-in-the-loop"
+  },
+  {
+   "url": "/vue/agent-spec/human-in-the-loop/governed-actions",
+   "name": "Governed Action Approval UI",
+   "group": "Interactivity > Human-in-the-loop"
+  },
+  {
+   "url": "/vue/agent-spec/langgraph",
+   "name": "Agent Spec LangGraph Integration with AG-UI",
+   "group": "Agent capabilities > Agent Spec"
+  },
+  {
+   "url": "/vue/agent-spec/wayflow",
+   "name": "Agent Spec WayFlow Integration with AG-UI",
+   "group": "Agent capabilities > Agent Spec"
+  }
+ ]
+}
