@@ -75,13 +75,19 @@ def speed_copy(src, dst, speed=SPEED, tag=None, cut=None):
         raise RuntimeError(f'{src} is already sped up ({info["comment"]}); not speeding it twice')
     if not (info['video'] and info['audio']):
         raise RuntimeError(f'{src} needs a video and an audio stream (video={info["video"]}, audio={info["audio"]})')
-    keep = f"not(between(t,{cut[0]:.3f},{cut[1]:.3f}))" if cut else ''
-    v = f"select='{keep}',setpts=N/FRAME_RATE/TB," if cut else ''
-    au = f"aselect='{keep}',asetpts=N/SR/TB," if cut else ''
+    # The cut is trim + concat, not select/aselect: on CI's ffmpeg 8.0.1 select(between(t,..)) kept every
+    # frame, so the length check rejected every cut clip and no 1.2x copy was made (2026-12-14).
+    if cut:
+        a, b = f'{cut[0]:.3f}', f'{cut[1]:.3f}'
+        graph = (f'[0:v]trim=end={a},setpts=PTS-STARTPTS[v0];[0:a]atrim=end={a},asetpts=PTS-STARTPTS[a0];'
+                 f'[0:v]trim=start={b},setpts=PTS-STARTPTS[v1];[0:a]atrim=start={b},asetpts=PTS-STARTPTS[a1];'
+                 f'[v0][a0][v1][a1]concat=n=2:v=1:a=1[vc][ac];[vc]setpts=PTS/{speed}[v];[ac]atempo={speed}[a]')
+    else:
+        graph = f'[0:v]setpts=PTS/{speed}[v];[0:a]atempo={speed}[a]'
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     tmp = dst + '.part.mp4'
     cmd = ['ffmpeg', '-y', '-v', 'error', '-i', src,
-           '-filter_complex', f'[0:v]{v}setpts=PTS/{speed}[v];[0:a]{au}atempo={speed}[a]', '-map', '[v]', '-map', '[a]',
+           '-filter_complex', graph, '-map', '[v]', '-map', '[a]',
            '-c:v', 'libx264', '-crf', '20', '-preset', 'faster', '-pix_fmt', 'yuv420p',
            '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart',
            '-metadata', f'comment=qa-speed={speed}' + (f' {tag}' if tag else ''), tmp]
