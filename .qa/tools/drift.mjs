@@ -285,7 +285,10 @@ async function check() {
   for (const d of docs) {
     const r = live.get(d), f = path.join(PAGES_DIR, fileOf(d));
     const row = { docPath: d, url: `${ORIGIN}${urlOf(d)}`, tracked: tracked.has(d), active: active(d) };
-    if (r.status === 404) row.state = "gone";
+    // Full-URL pages with no .md export (the per-component Standard catalog pages, owner 2026-12-14): a 404
+    // there is checked against the rendered page before calling it gone; no export = no content diff.
+    if (r.status === 404 && abs(d) && (await get(`${ORIGIN}${urlOf(d)}`, "text/html")).status === 200) row.state = "no-md-export";
+    else if (r.status === 404) row.state = "gone";
     else if (r.status !== 200) { row.state = "error"; row.error = r.error || `HTTP ${r.status}`; }
     else if (r.final && r.final !== urlOf(d) && docOf(r.final) !== d) { row.state = "moved"; row.movedTo = r.final; }
     else if (!fs.existsSync(f)) row.state = "no-snapshot";
@@ -419,7 +422,7 @@ async function check() {
     const pages = String(args.pages === true ? "" : args.pages).split(",").map((s) => s.trim()).filter(Boolean);
     fs.writeFileSync(path.join(OUT, "keep.txt"), pages.filter((p) => !heldIds.has(p)).join(","));
   }
-  const anyDrift = report.pages.some((p) => !["same", "error", "no-snapshot"].includes(p.state)) || report.reach.length || report.newPages.length
+  const anyDrift = report.pages.some((p) => !["same", "error", "no-snapshot", "no-md-export"].includes(p.state)) || report.reach.length || report.newPages.length
     || (report.sidebar.added || []).length || (report.sidebar.removed || []).length;
   report.state = anyDrift ? "drift" : report.unknown.length ? "unknown" : "clean";
   fs.writeFileSync(path.join(OUT, "drift.json"), JSON.stringify(report, null, 2));
@@ -427,12 +430,12 @@ async function check() {
   // 4. markdown
   const by = (s) => report.pages.filter((p) => p.state === s);
   let md = `## Doc drift\n\n**${report.state === "clean" ? "Clean." : report.state === "unknown" ? "Unknown, not absent:" : "Drift."}** `;
-  md += `${report.pages.length} pages under /${ROOT}: ${by("same").length} same, ${by("changed").length} changed, ${by("gone").length} gone, ${by("moved").length} moved, ${by("error").length} unreadable, ${by("no-snapshot").length} without a snapshot.\n`;
+  md += `${report.pages.length} pages under /${ROOT}: ${by("same").length} same, ${by("changed").length} changed, ${by("gone").length} gone, ${by("moved").length} moved, ${by("error").length} unreadable, ${by("no-snapshot").length} without a snapshot, ${by("no-md-export").length} without a .md export.\n`;
   if (report.held.length) {
     md += `\n### Held: not recorded today (${report.held.length} pages, ${heldIds.size} recorder ids)\n\nReview each change (DRIFT.md), update the harness, then \`drift.mjs --sync=<docPath>\` and rerun those pages.\n\n| Page | Recorder ids | Why |\n|---|---|---|\n`;
     for (const h of report.held) md += `| [${h.docPath || "(root)"}](${ORIGIN}${urlOf(h.docPath)}) | ${h.ids.join(", ") || "-"} | ${h.reasons.join("; ")} |\n`;
   }
-  const other = report.pages.filter((p) => !["same"].includes(p.state) && !why.has(p.docPath));
+  const other = report.pages.filter((p) => !["same", "no-md-export"].includes(p.state) && !why.has(p.docPath));
   if (other.length) {
     md += `\n### Changed, recorded anyway\n\n| Page | State | Detail |\n|---|---|---|\n`;
     for (const p of other) md += `| [${p.docPath || "(root)"}](${p.url}) | ${p.state}${p.tracked ? "" : " (untracked)"} | ${p.state === "changed" ? `${p.severity} ${p.kinds.join(", ")} (+${p.added} / -${p.removed})` : p.error || p.movedTo || p.renamedTo || ""} |\n`;
