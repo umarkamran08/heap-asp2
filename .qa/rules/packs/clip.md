@@ -101,7 +101,7 @@ The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceG
 - The plan job (`tools/evidence_check.mjs`) holds a v2 page whose narration script breaks `narrate/v2-marks.json`.
 - `narrate.py fit` adds a `voiceSync` verdict. CI's clip checks (`checks/batch.py`, through `ci_post.py`) fail the take with `voice sync (v2, retake)` when any of these happen:
   - two lines overlap;
-  - more than 4 s of silence outside the agent wait (`sent` → `result`; shape `build`: `sent` → `build-error`). The fixed tail after `notepad-closed` (or the first `failure` / `end` mark after the last line) is not counted; the clip checks (`checks/checks.py`) also exempt a still screen inside these waits and, on level 2, the still result under the closing lines after the last `result` / `build-error`;
+  - (silence gaps are reported in `gaps` but never fail a take or get flagged in review, owner 2026-12-16; flag the voice-over only when it is wrong or weird);
   - a line is dropped (except `waiting` / `server-error` / `click`);
   - an `evidence` checkpoint failed (the line played with nothing selected).
 - There is no automatic retake yet. The summary marks the clip for one.

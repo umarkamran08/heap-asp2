@@ -439,8 +439,8 @@ def _closing_ok(label, want):
 def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), shape="full", level=None, look=None):
     """Voice-sync verdict for a v2 take (owner, 2026-12-07): fails on (1) a dropped line whose mark is not
     optional (v2-marks.json `optional`: `waiting` on a quick reply, `server-error` with clean server logs),
-    (2) a required line missing from the script, (3) two placed lines overlapping, (4) more than maxGapS of
-    silence between lines (or after the last one) outside the agent wait (`sent` -> `result`), (5) a failed
+    (2) a required line missing from the script, (3) two placed lines overlapping, (4) [off since 2026-12-16: silence gaps are only reported in
+    `gaps`, never a failure], (5) a failed
     `evidence` checkpoint (the evidence line played with nothing selected).
     Also reports voiced / silent seconds and the longest silence.
     A page with a look that v2-marks.json `looks` lists (e.g. "b", no Notepad) also fails on (6) a forbidden
@@ -534,7 +534,8 @@ def v2_voice_sync(segs, starts, durs, marks, total, spec=None, checkpoints=(), s
         g = {"after": name(i0), "from": round(end, 2), "to": round(nxt, 2), "s": round(nxt - end, 2),
              "outsideWait": round(outside(end, nxt), 2)}
         gaps.append(g)
-        if g["outsideWait"] > max_gap:
+        # Silence gaps are reported, never a failure (owner, 2026-12-16): only a wrong or weird voice-over is.
+        if False and g["outsideWait"] > max_gap:
             issues.append(f"{g['outsideWait']:.1f}s of silence after '{g['after']}' ({g['from']:.1f}-{g['to']:.1f}s)"
                           + (" before the clip ends" if k + 1 == len(iv) else ""))
     head = iv[0][0] if iv else (total or 0.0)

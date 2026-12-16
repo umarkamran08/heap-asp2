@@ -167,9 +167,17 @@ function loadSeti() {
 }
 
 /** The icon for a file name: exact name first, then the longest extension, then the default. */
+/**
+ * The Vue logo VS Code shows for .vue once the Vue (Official) extension is installed, as on the owner's
+ * screen (owner, 2026-12-16): Seti's own vue glyph read as the wrong logo.
+ */
+export const VUE_LOGO_SVG = (px = 16): string =>
+  `<svg width="${px}" height="${px}" viewBox="0 0 256 221" style="display:inline-block;vertical-align:middle"><path fill="#41B883" d="M204.8 0H256L128 220.8 0 0h97.92L128 51.2 157.44 0h47.36Z"/><path fill="#41B883" d="m0 0 128 220.8L256 0h-51.2L128 132.48 50.56 0H0Z"/><path fill="#35495E" d="M50.56 0 128 133.12 204.8 0h-47.36L128 51.2 97.92 0H50.56Z"/></svg>`;
+
 export function setiIcon(fileName: string): string {
   const { map } = loadSeti();
   const n = fileName.toLowerCase();
+  if (n.endsWith('.vue')) return `<i class="ar-seti" style="display:inline-flex;align-items:center;justify-content:center">${VUE_LOGO_SVG(16)}</i>`;
   let g = Object.hasOwn(map.name, n) ? map.name[n] : undefined;
   const parts = n.split('.');
   for (let i = 1; !g && i < parts.length; i++) {
@@ -210,7 +218,7 @@ let dark2026: Promise<Highlighter> | null = null;
 export async function lookBHighlight(code: string, lang: BundledLanguage): Promise<string[]> {
   dark2026 ??= createHighlighter({
     themes: [JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'vscode-dark-2026.json'), 'utf8')) as ThemeRegistrationAny],
-    langs: ['tsx', 'typescript', 'javascript', 'json', 'python', 'markdown'],
+    langs: ['tsx', 'typescript', 'javascript', 'json', 'python', 'markdown', 'vue', 'html', 'css', 'scss', 'shellscript'],
   });
   const { tokens } = (await dark2026).codeToTokens(code, { lang, theme: 'vscode-dark-2026', includeExplanation: true });
   const open: string[] = [];
@@ -332,7 +340,7 @@ function lookBCss(mono: string): string[] {
 
 const LANG_NAME: Record<string, string> = {
   tsx: 'TypeScript JSX', jsx: 'JavaScript JSX', ts: 'TypeScript', js: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScript',
-  json: 'JSON', py: 'Python', md: 'Markdown', vue: 'Vue', html: 'HTML', css: 'CSS',
+  json: 'JSON', py: 'Python', md: 'Markdown', vue: 'Vue', html: 'HTML', css: 'CSS', scss: 'SCSS', sh: 'Shell Script',
 };
 
 /**

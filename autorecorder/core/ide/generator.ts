@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { codiconFace, ICON_FAMILY, monoFontFace, MONO_STACK, uiFontFace, VSCODE_UI_STACK as UI_STACK } from '../assets/fonts';
 import { basename, join } from 'node:path';
 import { createHighlighter, type Highlighter } from 'shiki';
+import { VUE_LOGO_SVG } from './look-b';
 import { GREYED_FILE, lookBHighlight, lookBIdeParts, lookBScript, setiIcon, type IdeLookB } from './look-b';
 
 export { type IdeLookB };
@@ -45,7 +46,8 @@ function escapeHtml(text: string): string {
 const SHIKI_THEME = 'dark-plus';
 
 /** Grammars preloaded once; must cover every extension langFor() can return. */
-const SHIKI_LANGS = ['tsx', 'typescript', 'javascript', 'json', 'python', 'markdown'] as const;
+// vue/css/html/shellscript added 2026-12-16 (owner): .vue, .css and .sh tabs were drawn as plain white text.
+const SHIKI_LANGS = ['tsx', 'typescript', 'javascript', 'json', 'python', 'markdown', 'vue', 'html', 'css', 'scss', 'shellscript'] as const;
 
 let highlighterPromise: Promise<Highlighter> | null = null;
 
@@ -64,6 +66,11 @@ function langFor(ext: string): (typeof SHIKI_LANGS)[number] | null {
   if (ext === 'json') return 'json';
   if (ext === 'py') return 'python';
   if (ext === 'md') return 'markdown';
+  if (ext === 'vue') return 'vue';
+  if (ext === 'html' || ext === 'htm') return 'html';
+  if (ext === 'css') return 'css';
+  if (ext === 'scss') return 'scss';
+  if (ext === 'sh' || ext === 'bash') return 'shellscript';
   return null;
 }
 
@@ -139,6 +146,14 @@ function getFileIcon(ext: string): string {
   const isPython = ext === 'py';
   const isJson = ext === 'json';
   const isMd = ext === 'md';
+  if (ext === 'vue') return VUE_LOGO_SVG(15);
+  // Seti's glyph and colour for these (as look B's icon font shows them), not the grey page.
+  const glyph = (t: string, c: string, size = 15) =>
+    `<svg width="15" height="15" viewBox="0 0 24 24"><text x="12" y="18" text-anchor="middle" fill="${c}" font-family="Consolas, monospace" font-size="${size + 3}" font-weight="bold">${t}</text></svg>`;
+  if (ext === 'css') return glyph('#', '#519aba');
+  if (ext === 'scss' || ext === 'sass') return glyph('#', '#f55385');
+  if (ext === 'html' || ext === 'htm') return glyph('&lt;&gt;', '#e37933', 9);
+  if (ext === 'sh' || ext === 'bash') return glyph('$', '#8dc149');
 
   if (isPython) {
     return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M11.9 2c-4.4 0-4.1 1.9-4.1 1.9l.01 2h4.2v.6H5.8S2 6.1 2 10.6s3.3 4.3 3.3 4.3h2v-2.8s-.1-3.3 3.3-3.3h5.7s3.2.1 3.2-3.1-3.2-3.7-7.6-3.7z" fill="#3776ab"/><path d="M12.1 22c4.4 0 4.1-1.9 4.1-1.9l-.01-2h-4.2v-.6h6.2s3.8.4 3.8-4.1-3.3-4.3-3.3-4.3h-2v2.8s.1 3.3-3.3 3.3H7.7s-3.2-.1-3.2 3.1 3.2 3.7 7.6 3.7z" fill="#ffd43b"/><circle cx="9.5" cy="4.5" r=".7" fill="#fff"/><circle cx="14.5" cy="19.5" r=".7" fill="#fff"/></svg>`;
@@ -168,6 +183,11 @@ function getLangLabel(ext: string): string {
     return 'TypeScript JSX';
   if (ext === 'json') return 'JSON';
   if (ext === 'md') return 'Markdown';
+  if (ext === 'vue') return 'Vue';
+  if (ext === 'html' || ext === 'htm') return 'HTML';
+  if (ext === 'css') return 'CSS';
+  if (ext === 'scss') return 'SCSS';
+  if (ext === 'sh' || ext === 'bash') return 'Shell Script';
   return 'Plain Text';
 }
 
