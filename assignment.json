@@ -322,8 +322,8 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-07-FrontendTools",
-     "loom": "https://www.loom.com/share/7386b55640474ea5b7aea255dfe04ac0",
-     "filmed": "2026-12-16",
+     "loom": "https://www.loom.com/share/0e1797d50e6a466dac854f440967d6f4",
+     "filmed": "2026-12-17",
      "narration": "narration/scripts/AGENTSPEC-vue-07-FrontendTools.json"
     }
    ],
@@ -371,8 +371,8 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-08-ToolBased",
-     "loom": "https://www.loom.com/share/ef6cb7b4e88e42168b66455accbe6f4e",
-     "filmed": "2026-12-16",
+     "loom": "https://www.loom.com/share/79476996a6474bf58d7ab483604ae91a",
+     "filmed": "2026-12-17",
      "narration": "narration/scripts/AGENTSPEC-vue-08-ToolBased.json"
     }
    ],
@@ -479,9 +479,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-10-McpApps",
-     "loom": "https://www.loom.com/share/e1414db2cb7b40a7b41d365086bc0e1e",
+     "loom": "https://www.loom.com/share/7e1816f047f84b0ca9f65e8af14ffd86",
      "narration": "narration/scripts/AGENTSPEC-vue-10-McpApps.json",
-     "filmed": "2026-12-16"
+     "filmed": "2026-12-17"
     }
    ],
    "review": {
@@ -553,9 +553,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-11-SharedStateRendering",
-     "loom": "https://www.loom.com/share/04ee94d0a81b4abe8536352d8dc9525c",
+     "loom": "https://www.loom.com/share/da79ef139f6d4c92be119239df2f7c48",
      "narration": "narration/scripts/AGENTSPEC-vue-11-SharedStateRendering.json",
-     "filmed": "2026-12-16"
+     "filmed": "2026-12-17"
     }
    ],
    "review": {
@@ -625,9 +625,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-12-SharedStateReadonly",
-     "loom": "https://www.loom.com/share/8bd9505029214f5aaa1f605732e096f5",
+     "loom": "https://www.loom.com/share/b9f699a2fcf6474393976ecc745a2e60",
      "narration": "narration/scripts/AGENTSPEC-vue-12-SharedStateReadonly.json",
-     "filmed": "2026-12-16"
+     "filmed": "2026-12-17"
     }
    ],
    "review": {
@@ -759,9 +759,9 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-14-GovernedActions",
-     "loom": "https://www.loom.com/share/393b976e16ae485f9ea093f6d3ec2750",
+     "loom": "https://www.loom.com/share/40dac475cbcf42478d958de28cd0b0c8",
      "narration": "narration/scripts/AGENTSPEC-vue-14-GovernedActions.json",
-     "filmed": "2026-12-16"
+     "filmed": "2026-12-17"
     }
    ],
    "review": {
@@ -811,8 +811,8 @@
     {
      "text": null,
      "clip": "AGENTSPEC-vue-15-WebMcp",
-     "loom": "https://www.loom.com/share/d1bfac8bbc2b49b5866e684b32ae3ab0",
-     "filmed": "2026-12-16",
+     "loom": "https://www.loom.com/share/73752966755d44bdb84050dcd9e884c8",
+     "filmed": "2026-12-17",
      "narration": "narration/scripts/AGENTSPEC-vue-15-WebMcp.json"
     }
    ],
