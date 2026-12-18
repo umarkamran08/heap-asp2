@@ -122,6 +122,14 @@ def not_available_cell(a, p):
     return '<br>'.join(['❌'] + notes)
 
 
+def not_tested_cell(a, p):
+    """A guide page never built because the quickstart is blocked (`notTested`): one blocked line, no clip."""
+    text = f"🚫 Blocked: the quickstart gives no {a['framework']} setup, not tested"
+    if a['report']['style'] != 'team':
+        return f'<span style="font-size:9pt">{esc(text)}</span>'
+    return esc(text)
+
+
 def cell(a, p):
     # Owner, 2026-11-18: guide rows are no longer marked "❌ Blocked" when the quickstart is blocked
     # (old QA-RULES 8b). Each page shows its own result; the quickstart problem is reported once, on the
@@ -134,6 +142,10 @@ def cell(a, p):
         if TODAY_ONLY and not any(l.get('filmed') == TODAY_ONLY for l in m.get('links', [])):
             return ''
         return same_as_cell(a, p, m)
+    if p.get('kind', 'guide') == 'guide' and p.get('notTested'):
+        # Owner 2026-12-18: a guide page left untested because the quickstart is blocked is never
+        # filmed, so it renders on every build, --today-only included.
+        return not_tested_cell(a, p)
     if TODAY_ONLY and not any(l.get('filmed') == TODAY_ONLY for l in p.get('links', [])):
         return ''
     cov = covered_by(a, p)
@@ -143,8 +155,6 @@ def cell(a, p):
         if a['report']['style'] == 'team':
             return '<br>'.join([out, esc(also)]) if out else out
         return '<br>'.join([out, f'<span style="font-size:9pt">{esc(also)}</span>'])
-    if p.get('kind', 'guide') == 'guide' and p.get('notTested'):
-        return '<br>'.join(['–', esc('Not tested: the quickstart gives no setup to build on.')])
     return (team_cell if a['report']['style'] == 'team' else status_cell)(a, p)
 
 

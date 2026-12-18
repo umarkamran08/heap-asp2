@@ -193,7 +193,7 @@ jobs:
           scope = os.environ.get("SCOPE", "all")
           want = {"failures": ("❌",), "failures-and-partials": ("❌", "⚠️")}.get(scope)
           status = {norm(p.get("docPath")): p.get("status") for p in json.load(open("assignment.json", encoding="utf8"))["pages"]}
-          reach = {norm(p.get("docPath")): ("excluded" if p.get("excluded") else p.get("reachable")) for p in json.load(open("assignment.json", encoding="utf8"))["pages"]}
+          reach = {norm(p.get("docPath")): ("notTested" if p.get("notTested") else "excluded" if p.get("excluded") else p.get("reachable")) for p in json.load(open("assignment.json", encoding="utf8"))["pages"]}  # notTested: never filmed (quickstart blocked, owner 2026-12-18)
           # Owner rule (WORKFLOW.md B2): when scope=auto found no CopilotKit change, also film every ✅ page whose
           # newest clip (links[].filmed, YYYY-MM-DD) is missing or 4+ days before today, so working pages stay fresh.
           stale = set()

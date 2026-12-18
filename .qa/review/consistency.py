@@ -34,7 +34,7 @@ def main():
             continue
         name = os.path.relpath(os.path.dirname(f)).replace("\\", "/").replace("1-frameworks/", "")
         for p in d.get("pages", []):
-            if p.get("excluded") or p.get("reachable") not in ("sidebar", "in-content") or not p.get("status"):
+            if p.get("excluded") or p.get("notTested") or p.get("reachable") not in ("sidebar", "in-content") or not p.get("status"):
                 continue
             rows[slug(p)].append({"repo": name, "status": p["status"], "id": p.get("id"),
                                   "note": (p.get("notes") or [""])[0][:90] if p.get("notes") else ""})

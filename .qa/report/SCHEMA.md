@@ -39,6 +39,7 @@ One file per repo (each repo is handed off separately). It is the single source 
 | `pages[]` order | Display order within a section. `kind: "quickstart"` pages go to the shared Quickstarts table (one row per repo). |
 | `reachable` | `sidebar` / `in-content` (linked from page content) / `none`. `none` pages stay in the file (history, findings) but are left out of the HTML and of delivery. |
 | `excluded` | Optional reason string: the owner took the page out of scope (e.g. not in the team list). Left out of the HTML, delivery and CI recording, like `none`. |
+| `notTested` | Optional `true`, guide pages only (owner 2026-12-18, e.g. Google ADK JS React Native): the quickstart is blocked and the owner chose not to test the guides on a harness-built setup, so the page is never built, filmed or given findings. Keep `status: "–"`, `links: []`, no route or recorder entry. CI's page planner skips it; `build.py` renders the row as "🚫 Blocked: the quickstart gives no <framework> setup, not tested" on every build, `--today-only` included. The repo also sets the top-level `quickstartBlocked` (QA-RULES §8b). |
 | `status` | `✅` `⚠️` `❌` (QA-RULES section 8), `N/A` (overview page, nothing to run; a page that says it is not available is `❌` + `Note: page says …`), `–` (parent row with no result of its own). |
 | `notes` | One string per line, in order. Backticks mark code and are stripped in the HTML. |
 | `block`, `testedContext` | Unused since 2026-12-12 (the hard-failure block was removed). Old assignments may still carry them; `build.py` ignores them. |

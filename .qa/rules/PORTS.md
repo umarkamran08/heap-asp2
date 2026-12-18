@@ -91,3 +91,6 @@ Never 3000 / 8000 (QA-RULES §4). A new repo takes a free block and is added to 
 |  | 8370 | Copilot Runtime (frontend/server.ts) |
 |  | 8371 | Agent Spec agent server (backend/), one AG-UI path per page agent |
 |  | 8372 | spare page agents server |
+| heap-gaj4 (`google-adk-js/react-native`) | 8380 | Metro bundler |
+|  | 8381 | Copilot Runtime (doc's server.ts) |
+|  | 8382 | emulator screen mirror (recorder frontendUrl) |

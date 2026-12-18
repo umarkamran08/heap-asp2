@@ -51,6 +51,7 @@
      "docPath": {"type": ["string", "null"], "description": "relative to docBase (may carry ?query) or an absolute URL"},
      "reachable": {"enum": ["sidebar", "in-content", "none"], "description": "none = omitted from HTML and delivery"},
      "excluded": {"type": "string", "description": "owner took the page out of scope (reason); omitted from HTML, delivery and CI recording"},
+     "notTested": {"type": "boolean", "description": "guide page left untested because the quickstart is blocked (owner 2026-12-18): no route, clip or findings; never filmed; rendered as Blocked"},
      "reachableVia": {"type": "string", "description": "evidence for reachable: sidebar section label, or linking page URL + link text"},
      "status": {"enum": ["✅", "⚠️", "❌", "N/A", "–"]},
      "findings": {"type": "array", "items": {"type": "integer"}, "description": "FINDINGS.md numbers of the repo"},
