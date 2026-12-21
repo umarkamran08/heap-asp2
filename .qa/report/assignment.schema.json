@@ -25,7 +25,23 @@
     "columns": {"type": "array", "items": {"type": "string"}, "minItems": 2},
     "resultColumn": {"type": "integer", "minimum": 1},
     "linkSuffix": {"type": "string", "description": "default link text suffix when a link has no text (✅ rows): '<label> - <suffix>'"},
-    "clipsToUpload": {"type": "boolean"}
+    "clipsToUpload": {"type": "boolean"},
+    "teamRows": {
+     "type": "array",
+     "description": "the team doc's own table, row for row (owner 2026-12-21): build.py prints exactly these rows in one table, Quickstart included",
+     "items": {
+      "type": "object", "required": ["label"], "additionalProperties": false,
+      "properties": {
+       "label": {"type": "string", "description": "the row name as the team doc writes it"},
+       "page": {"type": "string", "description": "page id whose result fills the row; an excluded page leaves the cell empty"},
+       "cell": {"type": "string", "description": "fixed text for a grouping row, e.g. Section"},
+       "docPath": {"type": "string", "description": "link for a row without a page"},
+       "link": {"type": "boolean", "description": "false = do not link the label"},
+       "bold": {"type": "boolean"}, "center": {"type": "boolean"},
+       "indent": {"type": "integer", "minimum": 0}
+      }
+     }
+    }
    }
   },
   "sections": {

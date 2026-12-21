@@ -262,6 +262,45 @@ def guides_table(a):
     return out
 
 
+def team_layout_table(a):
+    """`report.teamRows` (owner 2026-12-21): the team doc's own table, row for row, so our column pastes
+    straight over theirs. Row names, order and Section rows come from the layout; the result cells come
+    from the pages as usual. A page the layout has no row for is left out and listed as a warning."""
+    r, cols = a['report'], a['report']['columns']
+    rc = r.get('resultColumn', len(cols) - 1)
+    mid = ';text-align:center'
+    pages = {p['id']: p for p in a['pages']}
+    out = [f'<table style="{TABLE}">', row(td(f'<b>{esc(c)}</b>', mid) for c in cols)]
+    used = set()
+    for t in r['teamRows']:
+        p = pages.get(t.get('page'))
+        if t.get('page') and p is None:
+            sys.exit(f"{a['repo']}: report.teamRows: no page \"{t['page']}\" in assignment.json")
+        label = esc(t['label'])
+        if t.get('bold'):
+            label = f'<b>{label}</b>'
+        doc = t.get('docPath') or (p.get('docPath') if p and t.get('link', True) else None)
+        if doc:
+            label = f'<a href="{html.escape(page_url(a, {"docPath": doc}))}">{label}</a>'
+        label = '&nbsp;' * 4 * t.get('indent', 0) + label
+        vals = [''] * len(cols)
+        extra = ''
+        if p is not None:
+            used.add(p['id'])
+            vals[rc] = cell(a, p) if visible(p) else ''
+        elif t.get('cell'):
+            vals[rc] = f"<b>{esc(t['cell'])}</b>" if t.get('bold') else esc(t['cell'])
+            extra = mid
+        vals[0] = label
+        out.append(row(td(v, (';width:45%' + (mid if t.get('center') else '')) if i == 0 else (extra if i == rc else ''))
+                       for i, v in enumerate(vals)))
+    out.append('</table>')
+    left = [p['id'] for p in a['pages'] if visible(p) and p['id'] not in used]
+    if left:
+        warnings.append(f"{a['repo']}: no row in report.teamRows, left out: " + ', '.join(left))
+    return out
+
+
 def quickstart_table(assignments):
     r0 = assignments[0]['report']
     status = r0['style'] == 'status'
@@ -285,10 +324,16 @@ def build(assignments):
                 warnings.append(f"{a['repo']}: report.{k} differs from the first assignment; using the first")
     h = ['<!doctype html>', f'<html><head><meta charset="utf-8"><title>{esc(r0["title"])}</title></head>',
          '<body style="font-family:Arial,sans-serif;font-size:11pt;max-width:1100px;margin:16px auto;padding:0 16px">',
-         f'<h1>{esc(r0["h1"])}</h1>', f'<h2>{esc(r0.get("quickstartHeading", "Quickstarts"))}</h2>']
-    h += quickstart_table(assignments)
+         f'<h1>{esc(r0["h1"])}</h1>']
+    qs = [a for a in assignments if not a['report'].get('teamRows')]  # a team layout holds its own Quickstart row
+    if qs:
+        h.append(f'<h2>{esc(r0.get("quickstartHeading", "Quickstarts"))}</h2>')
+        h += quickstart_table(qs)
     for a in assignments:
-        if any(p.get('kind', 'guide') == 'guide' and visible(p) for p in a['pages']) or a['sections']:
+        if a['report'].get('teamRows'):
+            h.append(f'<h2>{esc(a["report"]["guidesHeading"])}</h2>')
+            h += team_layout_table(a)
+        elif any(p.get('kind', 'guide') == 'guide' and visible(p) for p in a['pages']) or a['sections']:
             h.append(f'<h2>{esc(a["report"]["guidesHeading"])}</h2>')
             h += guides_table(a)
     if r0.get('clipsToUpload'):

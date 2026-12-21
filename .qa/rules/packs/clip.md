@@ -71,6 +71,7 @@ The doc → IDE → demo order (AUTORECORDER §2) is only for failures that show
 | **C. `full`** (default) | The code is there and fails when run (runtime error, model error, nothing renders, the agent ignores a tool), or only a small piece is missing (a helper, an import, one component: fill it in as `ADDED:` and run it) | AUTORECORDER §2 as is |
 | **D. none** | "Not available for <framework> yet" / "Not supported" banner and no code (owner, 2026-12-03); harness trouble (never a finding) | No clip. The row is `❌` plus a `Note:` saying what the page says (`Note: page says "Not available for <framework> yet".`), even when the page prints some code that does not work; a banner page that works keeps its ✅ (owner, 2026-12-11) |
 
+- A also fits a smaller gap when the page itself shows it and it explains the failure (owner 2026-12-21: an API, a catalog or a runtime step the page never gives). Not when the harness fills the gap and the page still fails: keep the demo (C).
 - When unsure between A and C: would a reader have to write a whole agent, backend or frontend themselves? Yes → A. A few lines → C.
 - Shapes A and B never show the harness's fill-in code. If a full harness build exists, it stays in the repo, but the clip doesn't run it.
 - The gate (`tools/gate.py`) and clip checks require by shape: A needs `evidence` (+ `notepad` on level 1); B needs `evidence` and `terminal` (+ `notepad` on level 1); C as AUTORECORDER §2.
