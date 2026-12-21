@@ -11,6 +11,8 @@ import { FRAME_HEIGHT } from '../look';
  * tab on any page that is not the demo origin, the demo tab on the demo origin; its title is the
  * page's own document.title, the URL its own location (host bright, path grey, no scheme). The
  * inactive tab's title comes from the previous page (carried by look-b.ts before each navigation).
+ * A doc-only clip never opens the app, so it has no demo tab: the docs tab and one New Tab (owner,
+ * 2026-12-21). Should such a take land on the demo origin after all, the tab is there again.
  *
  * Page JS only (a string): runs from the look-B init script on every navigation.
  */
@@ -63,6 +65,8 @@ const ICON = {
 export interface FrameStatic {
   /** Demo origin, e.g. http://localhost:3040: pages on it are the demo tab. */
   demoOrigin: string;
+  /** Doc-only clip: no demo tab in the strip. */
+  docOnly?: boolean;
   /** Data URL of the docs site's favicon (tab and bookmark). */
   favicon: string;
   /** Data URL of the app's own favicon (demo tab); empty = Chrome's globe, as for a site without one. */
@@ -167,6 +171,8 @@ export function frameBuilderJs(S: FrameStatic): string {
     var set = function (id, txt) { var t = sr.getElementById(id); if (t) { var s = t.querySelector('.t'); if (s) s.textContent = txt; } };
     set('tab-docs', docsT);
     set('tab-demo', demoT);
+    var demoTab = sr.getElementById('tab-demo');
+    if (demoTab) demoTab.style.display = ${JSON.stringify(Boolean(S.docOnly))} && !isDemo ? 'none' : '';
     var ids = ['tab-docs', 'tab-demo', 'tab-new'];
     var on = active === 'demo' ? 'tab-demo' : 'tab-docs';
     for (var i = 0; i < ids.length; i++) {

@@ -11,6 +11,7 @@ logs/
 ci-logs/
 *.log
 autorecorder/videos/
+autorecorder/casts/
 autorecorder/test-results/
 *.webm
 *.mp4

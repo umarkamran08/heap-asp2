@@ -1,0 +1,11 @@
+{
+ "text": "So it says CopilotKit sends my component to the agent, as a tool.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 5.839,
+ "file": "2a4aadd2a32c5c546daf180fec914d6e.mp3",
+ "clip": "AGENTSPEC-vue-08-ToolBased",
+ "at": "evidence",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

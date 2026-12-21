@@ -9,11 +9,15 @@
   },
   {
    "at": "evidence",
-   "text": "So this line is for browser agents, and your own agent should still be able to call the tool."
+   "text": "So my own agent should call this tool the same way it did before."
+  },
+  {
+   "at": "evidence#2",
+   "text": "This line just adds browser agents on top. But, uh, on Agent Spec the tool never makes it to my agent, only the chat messages do, and the page doesn't warn you about it."
   },
   {
    "at": "ide",
-   "text": "This is my project, so this file has the code from the page,"
+   "text": "This is my project, so this is the order search from the page,"
   },
   {
    "at": "versions",
@@ -29,11 +33,11 @@
   },
   {
    "at": "result",
-   "text": "But, uh, as you can see it says it can't access that tool."
+   "text": "But, uh, it says it can't access that tool, so it never got it."
   },
   {
    "at": "+",
-   "text": "It never reaches the Agent Spec agent. So please look into this. Thank you."
+   "text": "So please add the step for Agent Spec. Thank you."
   }
  ],
  "page": "webmcp"

@@ -1,0 +1,11 @@
+{
+ "text": "And it says my agent finds it through the runtime. But, uh, an Agent Spec agent doesn't, it only gets the chat messages, and the page doesn't say what to add for it.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 12.289,
+ "file": "3977cc1083248c8fbf45a160d65efaf9.mp3",
+ "clip": "AGENTSPEC-vue-07-FrontendTools",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

@@ -46,6 +46,7 @@ for (let i = 0; i < args.length; i++) {
 
 const { PAGES, SKIP_RECORDING = {} } = await imp('config/pages.config.ts');
 const { PROJECT, demoUrlFor } = await imp('config/project.config.ts');
+const { pagePrompts } = await imp('core/prompt-style.ts');
 const outRoot = join(cwd, 'videos', 'probe');
 
 /** --prompt / --route apply to the page as the engine sees it. */
@@ -54,7 +55,7 @@ function withOverrides(p: any): any {
   const route = opt('route');
   return {
     ...p,
-    ...(prompt ? { prompt, prompts: undefined } : {}),
+    ...(prompt ? { prompts: undefined, ...pagePrompts({ prompt, exactPrompt: p.exactPrompt }) } : {}), // typed as in a clip
     ...(route ? { route, demoUrl: demoUrlFor(route) } : {}),
   };
 }

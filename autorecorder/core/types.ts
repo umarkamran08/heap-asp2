@@ -3,6 +3,7 @@ import { PROJECT, demoUrlFor, docUrlFor } from '../config/project.config';
 import { type ServiceDefinition } from './cli/service';
 import { type IdeTabConfig } from './ide/generator';
 import { type ExpectUi } from './ui-log';
+import { pagePrompts } from './prompt-style';
 
 export { type IdeTabConfig, type ExpectUi };
 
@@ -79,11 +80,17 @@ export interface PageDefinition {
   /** Extra IDE tabs to switch through, each with its own range. */
   extraTabs?: IdeTabConfig[];
 
-  /** Prompt to send. For multi-turn pages this is the first one. */
+  /**
+   * Prompt to send. For multi-turn pages this is the first one. Typed the way a person would: lowercase,
+   * no punctuation (core/prompt-style.ts, applied by `definePages`).
+   */
   prompt: string;
 
   /** Ordered prompts for pages driving several turns or tabs. */
   prompts?: string[];
+
+  /** Send `prompt` / `prompts` exactly as written: only when the simple form changes what the page does. */
+  exactPrompt?: boolean;
 
   /** Reading pause after the reply finishes streaming. */
   waitAfterPromptMs?: number;
@@ -167,6 +174,12 @@ export interface PageDefinition {
    * `demo` line plays and first thing on the `result` line.
    */
   demoFocus?: string;
+
+  /**
+   * A few seconds of the running servers' terminal window between the IDE and the demo (AUTORECORDER §1).
+   * Unset = on quickstart pages and ❌/⚠️ finding pages, off on the rest; `false` / `true` overrides.
+   */
+  terminalBeat?: boolean;
 
   /** Look B: show the IDE's terminal panel. Only for a page whose finding shows in the terminal; default closed. */
   ideTerminal?: boolean;
@@ -307,6 +320,7 @@ export function definePages(defs: PageDefinition[]): PageRecordConfig[] {
     const order = i + 1;
     return {
       ...def,
+      ...pagePrompts(def),
       order,
       docUrl: docUrlFor(def.docPath),
       demoUrl: def.devServer

@@ -152,7 +152,7 @@ function taskbarHtml(w: TaskbarB): string {
 }
 
 /** The look-B init script for one take. */
-export function lookBInitScript(opts: { demoOrigin: string }): string {
+export function lookBInitScript(opts: { demoOrigin: string; docOnly?: boolean }): string {
   // One desk for every clip of a day (owner, 2026-12-10): the weather follows the local (UTC+5) date,
   // the profile circle is a constant.
   const day = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -160,6 +160,7 @@ export function lookBInitScript(opts: { demoOrigin: string }): string {
   const w: TaskbarB = { condition: CONDITIONS[h % CONDITIONS.length], temp: 9 + ((h >>> 8) % 16) };
   const frame = frameBuilderJs({
     demoOrigin: opts.demoOrigin,
+    docOnly: opts.docOnly,
     favicon: assetDataUrl('copilotkit-favicon.png', 'image/png'),
     demoFavicon: appFavicon(),
     profile: PROFILE,
@@ -296,7 +297,7 @@ const carry: { docTitle?: string; demoTitle?: string } = {};
 let demoOrigin = '';
 
 /** Engine (openStage): the look-B init script on a recording context, once. Resets the carried tab titles. */
-export async function installLookB(context: BrowserContext, opts: { demoOrigin: string }): Promise<void> {
+export async function installLookB(context: BrowserContext, opts: { demoOrigin: string; docOnly?: boolean }): Promise<void> {
   if (!isLookB() || installed.has(context)) return;
   installed.add(context);
   carry.docTitle = undefined;
@@ -306,7 +307,7 @@ export async function installLookB(context: BrowserContext, opts: { demoOrigin: 
   } catch {
     demoOrigin = opts.demoOrigin;
   }
-  await context.addInitScript({ content: lookBInitScript({ demoOrigin }) });
+  await context.addInitScript({ content: lookBInitScript({ demoOrigin, docOnly: opts.docOnly }) });
 }
 
 /**

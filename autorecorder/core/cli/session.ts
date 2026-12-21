@@ -97,21 +97,31 @@ export class PtySession {
       );
     }
 
+    const onWindows = process.platform === 'win32';
     this.proc = pty.spawn(resolveExecutable(opts.command), opts.args ?? [], {
       name: 'xterm-256color',
       cols,
       rows,
       cwd: opts.cwd,
       env: { ...process.env, ...(opts.env ?? {}) } as Record<string, string>,
+      // ConPTY opens on a blank screen of its own: it clears the terminal and counts rows from the top,
+      // which wiped the prompt line typed above. This way it asks where the cursor is and carries on there.
+      ...(onWindows && opts.preamble ? { conptyInheritCursor: true } : {}),
     });
 
     const echo = opts.echo ?? true;
     // A bare PTY has no terminal to answer cursor-position queries (ESC[6n): PowerShell's line
     // editor then stalls ~1 s per query and redraws input at the wrong place. ConPTY (Windows)
-    // answers them itself, so only elsewhere.
-    const cursor = process.platform === 'win32' ? null : new CursorTracker(cols, rows);
+    // answers them itself, except the one it asks at the start (conptyInheritCursor above).
+    let cursor = onWindows && !opts.preamble ? null : new CursorTracker(cols, rows);
+    // The cursor starts below the typed prompt line.
+    if (cursor && opts.preamble) cursor.feed(`${opts.preamble.prompt}${opts.preamble.command}\r\n`);
     this.proc.onData((data) => {
-      if (cursor) for (const reply of cursor.feed(data)) this.proc.write(reply);
+      if (cursor) {
+        const replies = cursor.feed(data);
+        for (const reply of replies) this.proc.write(reply);
+        if (onWindows && replies.length) cursor = null;
+      }
       this.stream += data;
       this.cast.output(data);
       if (opts.onData) opts.onData(redactText(data));

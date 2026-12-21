@@ -8,7 +8,7 @@ export const PAGES_GENUI: PageDefinition[] = [
   {
     id: 'frontend-tools', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Frontend Tools (Vue)', videoName: 'FrontendTools', videoFile: '07-FrontendTools',
     docPath: 'frontend-tools', route: '/frontend-tools',
-    ideFile: `${G}/frontend-tools/components/DashboardAgent.vue`, startLine: 1, endLine: 27,
+    ideFile: `${G}/frontend-tools/components/DashboardAgent.vue`, startLine: 8, endLine: 21,
     prompt: 'Show only sev1 incidents.',
     waitAfterPromptMs: 3000,
     // The doc's own check: "Current filter" changes to sev1.
@@ -17,7 +17,7 @@ export const PAGES_GENUI: PageDefinition[] = [
   {
     id: 'tool-based', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'Components as Tools (Vue)', videoName: 'ToolBased', videoFile: '08-ToolBased',
     docPath: 'generative-ui/tool-based', route: '/tool-based',
-    ideFile: `${G}/tool-based/components/AgentExperience.vue`, startLine: 1, endLine: 18,
+    ideFile: `${G}/tool-based/components/AgentExperience.vue`, startLine: 6, endLine: 15,
     prompt: 'What is the weather in Paris?',
     waitAfterPromptMs: 3000,
   },
@@ -35,7 +35,7 @@ export const PAGES_GENUI: PageDefinition[] = [
   {
     id: 'mcp-apps', look: 'b', findingFlow: 'v2' as const /* owner rollout 2026-12-07, AUTORECORDER §2c */, name: 'MCP Apps (Vue)', videoName: 'McpApps', videoFile: '10-McpApps',
     docPath: 'generative-ui/mcp-apps', route: '/mcp-apps',
-    ideFile: 'my-copilot-app/server.pages.ts', startLine: 40, endLine: 58,
+    ideFile: 'my-copilot-app/server.pages.ts', startLine: 46, endLine: 54,
     prompt: 'Use Excalidraw to draw a simple flowchart with three boxes: Start, Process, End.',
     waitAfterPromptMs: 25000,
   },

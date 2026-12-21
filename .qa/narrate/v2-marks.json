@@ -1,15 +1,15 @@
 {
   "flow": "v2",
-  "about": "Opt-in v2 finding flow (AUTORECORDER §2c, VOICE §5d): which script lines the v2 take can carry and must carry. Read by tools/evidence_check.mjs (plan job: a v2 page whose script breaks these is held) and narrate.py fit (the take: voice-sync checks). Labels are matched without their #n suffix. `shapes` overrides allowed/required/forbidden/closingPlusAfter/waitWindows for a page shape (the page config's `shape`; default `full` = the top-level keys). Combined failure videos (AUTORECORDER §2a): a main page whose video covers sameAs pages highlights its own doc evidence (on level 2 too: `coveringRequired` overrides `forbidden`) and then shows each covered page under its own `also#n` line, all in the doc step, before `ide`; the closing `+` is the same as on any other page (shape `doc`: level 2 closes after `also`, `closingPlusAfterCovering`). `looks.<look>` overrides all of that for a page with that look (the page config's `look`; merge order: top level, `shapes.<shape>`, `looks.<look>`, `looks.<look>.shapes.<shape>`).",
+  "about": "Opt-in v2 finding flow (AUTORECORDER §2c, VOICE §5d): which script lines the v2 take can carry and must carry. `evidence` is required on every finding clip, level 2 too (owner 2026-12-21). Read by tools/evidence_check.mjs (plan job: a v2 page whose script breaks these is held) and narrate.py fit (the take: voice-sync checks). Labels are matched without their #n suffix. `shapes` overrides allowed/required/forbidden/closingPlusAfter/waitWindows for a page shape (the page config's `shape`; default `full` = the top-level keys). Combined failure videos (AUTORECORDER §2a): a main page whose video covers sameAs pages highlights its own doc evidence and then shows each covered page under its own `also#n` line, all in the doc step, before `ide`; the closing `+` is the same as on any other page (shape `doc`: level 2 closes after `also`, `closingPlusAfterCovering`). `looks.<look>` overrides all of that for a page with that look (the page config's `look`; merge order: top level, `shapes.<shape>`, `looks.<look>`, `looks.<look>.shapes.<shape>`).",
   "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "click", "sent", "waiting", "result", "server-error", "notepad", "also"],
   "optional": ["waiting", "server-error", "click"],
   "required": {
     "level1": ["doc", "evidence", "ide", "demo", "result", "notepad"],
-    "level2": ["doc", "ide", "demo", "result"]
+    "level2": ["doc", "evidence", "ide", "demo", "result"]
   },
   "forbidden": {
     "level1": [],
-    "level2": ["evidence", "notepad"]
+    "level2": ["notepad"]
   },
   "closingPlusAfter": {
     "level1": "notepad",
@@ -47,11 +47,11 @@
       "allowed": ["doc", "evidence", "ide", "added", "versions", "demo", "action", "sent", "waiting", "build-error", "server-error", "notepad", "also"],
       "required": {
         "level1": ["doc", "evidence", "ide", "demo", "build-error", "notepad"],
-        "level2": ["doc", "ide", "demo", "build-error"]
+        "level2": ["doc", "evidence", "ide", "demo", "build-error"]
       },
       "forbidden": {
         "level1": [],
-        "level2": ["evidence", "notepad"]
+        "level2": ["notepad"]
       },
       "closingPlusAfter": {
         "level1": "notepad",
@@ -63,14 +63,14 @@
   "coveringRequired": ["evidence", "also"],
   "looks": {
     "b": {
-      "about": "Look B (the page config's `look: 'b'`, written to the timeline as `page.look`): no Notepad, even on level 1. Applied after `shapes`: the top-level keys here override them, then `looks.b.shapes.<shape>`. Level 1 keeps `evidence` and the optional `server-error`; the closing `+` follows `result` or `server-error` (shape `build`: `build-error` or `server-error`; `doc`: `evidence`; `doc` covering sameAs pages: `also`). On a look-B take a `+` whose line was dropped (no mark) follows the last line that is present. Level 2 is unchanged. `closingPlusAfter` may also be a list of accepted labels. `closingPlusAfterDocs`: a page that goes back to the docs after the demo (page config `docsAfterDemo`): its last docs spot, the last covered page or the last `evidence` line.",
+      "about": "Look B (the page config's `look: 'b'`, written to the timeline as `page.look`): no Notepad, even on level 1. Applied after `shapes`: the top-level keys here override them, then `looks.b.shapes.<shape>`. Level 1 keeps `evidence` and the optional `server-error`; the closing `+` follows `result` or `server-error` (shape `build`: `build-error` or `server-error`; `doc`: `evidence`; `doc` covering sameAs pages: `also`). On a look-B take a `+` whose line was dropped (no mark) follows the last line that is present. `closingPlusAfter` may also be a list of accepted labels. `closingPlusAfterDocs`: a page that goes back to the docs after the demo (page config `docsAfterDemo`): its last docs spot, the last covered page or the last `evidence` line.",
       "required": {
         "level1": ["doc", "evidence", "ide", "demo", "result"],
-        "level2": ["doc", "ide", "demo", "result"]
+        "level2": ["doc", "evidence", "ide", "demo", "result"]
       },
       "forbidden": {
         "level1": ["notepad"],
-        "level2": ["evidence", "notepad"]
+        "level2": ["notepad"]
       },
       "closingPlusAfter": {
         "level1": ["result", "server-error"],
@@ -99,11 +99,11 @@
         "build": {
           "required": {
             "level1": ["doc", "evidence", "ide", "demo", "build-error"],
-            "level2": ["doc", "ide", "demo", "build-error"]
+            "level2": ["doc", "evidence", "ide", "demo", "build-error"]
           },
           "forbidden": {
             "level1": ["notepad"],
-            "level2": ["evidence", "notepad"]
+            "level2": ["notepad"]
           },
           "closingPlusAfter": {
             "level1": ["build-error", "server-error"],

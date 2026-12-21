@@ -24,7 +24,7 @@ import {
   type LogSource,
 } from './failure-evidence';
 import { gitBashTitle, pickLogs, pickShell, runFailureTerminal } from './failure-terminal';
-import { SERVER_ERROR_PATTERN, findServerTerminal, streamServerTerminal } from './server-terminal';
+import { SERVER_ERROR_PATTERN, findServerTerminal, serversForPage, streamServerTerminal, terminalStart } from './server-terminal';
 import { encodeClipH264, h264Enabled, trimClipHead, trimClipTail } from './trim-head';
 import { generateIdeHtml, type IdeTabConfig } from './ide/generator';
 import { closeNotepad, openNotepad, typeInNotepad } from './overlays/notepad';
@@ -600,7 +600,7 @@ export class RecordingEngine {
    * identical launch flags, viewport and colour scheme — a terminal clip that
    * differed in any of those would cut against the rest of the suite.
    */
-  private async openStage(warmUrl?: string, docStorage?: Record<string, string>, fakeMicWav?: string, lookB?: { demoOrigin: string }): Promise<{
+  private async openStage(warmUrl?: string, docStorage?: Record<string, string>, fakeMicWav?: string, lookB?: { demoOrigin: string; docOnly?: boolean }): Promise<{
     browser: Browser;
     context: BrowserContext;
     page: Page;
@@ -1060,6 +1060,68 @@ export class RecordingEngine {
     };
   }
 
+  /**
+   * Quickstart and finding pages: a short look at the terminal the app runs in, between the IDE and the
+   * demo (AUTORECORDER §1). One window over VS Code, a tab per server (`serversForPage`), each from its own
+   * prompt and typed command on; the hand clicks the last tab (the agent server). Nothing to show = no
+   * window, and it never fails or annotates a take. Returns whether the window was shown.
+   */
+  private async showRunningServers(page: Page, config: PageRecordConfig, ideTabs: IdeTabConfig[], logs: LogSource[]): Promise<boolean> {
+    let shown = false;
+    try {
+      const sources = ideTabs.map((t) => {
+        try {
+          return readFileSync(join(this.rootDir, t.filePath), 'utf-8');
+        } catch {
+          return '';
+        }
+      });
+      const servers = serversForPage(logs, config.demoUrl, sources);
+      if (!servers.length) return false;
+      // The IDE's lines are about the IDE: they end before the terminal covers it.
+      await sleep(Math.max(voiceHoldMs('ide'), voiceHoldMs('added'), voiceHoldMs('versions')));
+      await Promise.race([
+        (async () => {
+          console.log(`\n🖥️  Step 2b: the servers in their terminal: ${servers.map((x) => x.name).join(' | ')}`);
+          const url = await this.openTerminalWindow(page, {
+            cast: {
+              header: { version: 2, width: servers[0].cols, height: servers[0].rows, timestamp: Math.floor(Date.now() / 1000), title: servers[0].name },
+              events: [],
+            },
+            title: servers[0].name,
+            tabs: servers.map((x) => x.name),
+            live: true,
+            viaTaskbar: true,
+            origin: config.demoUrl,
+          });
+          shown = true;
+          mark('terminal', `servers: ${servers.map((x) => x.name).join(' | ')}`.slice(0, 160));
+          await page.evaluate('window.__termHide(true)');
+          await page.evaluate(`window.__termSize(${servers[0].cols}, ${servers[0].rows})`);
+          for (const [i, x] of servers.entries()) {
+            await page.evaluate(`window.__termWrite(${JSON.stringify(terminalStart(x))}, ${i}).then(function () { window.__termTop(${i}); })`);
+          }
+          await page.evaluate('window.__termHide(false)');
+          await sleep(between(1700, 2100));
+          const last = servers.length - 1;
+          const tab = last > 0 ? await page.locator(`#term-tab-${last}`).boundingBox().catch(() => null) : null;
+          if (tab) {
+            await humanGlide(page, tab.x + tab.width * 0.4, tab.y + tab.height / 2);
+            await humanClick(page, { hoverMs: [60, 120] });
+            await sleep(between(1600, 2000));
+          }
+          await Promise.race([page.unroute(url).catch(() => {}), sleep(1500)]);
+        })(),
+        sleep(45_000).then(() => {
+          throw new Error('did not finish in 45s');
+        }),
+      ]);
+    } catch (e) {
+      console.warn(`   🖥️  Servers' terminal not shown: ${e instanceof Error ? e.message.split('\n')[0] : e}`);
+    }
+    return shown;
+  }
+
   private async showIde(
     page: Page,
     tabs: IdeTabConfig[],
@@ -1212,7 +1274,7 @@ export class RecordingEngine {
   /** Serves the terminal window for `opts.cast` and navigates to it. Returns its URL. */
   private async openTerminalWindow(
     page: Page,
-    opts: { cast: Cast; title?: string; origin?: string; live?: boolean; viaTaskbar?: boolean },
+    opts: { cast: Cast; title?: string; origin?: string; live?: boolean; viaTaskbar?: boolean; tabs?: string[] },
   ): Promise<string> {
     // Live terminal opens over the other apps: the current screen (minus the
     // drawn cursor) becomes the backdrop behind the new window.
@@ -1225,7 +1287,7 @@ export class RecordingEngine {
         backdrop = `data:image/jpeg;base64,${shot.toString('base64')}`;
       } catch {}
     }
-    const terminalHtml = generateTerminalHtml({ cast: opts.cast, title: opts.title, live: opts.live, backdrop });
+    const terminalHtml = generateTerminalHtml({ cast: opts.cast, title: opts.title, live: opts.live, backdrop, tabs: opts.tabs });
     const terminalUrl = new URL(
       TERMINAL_ROUTE_PATH,
       opts.origin ?? PROJECT.frontendUrl,
@@ -1331,18 +1393,34 @@ export class RecordingEngine {
               live: true,
               viaTaskbar: true,
             });
-            // Grid fitted to the window; the server's PTY is narrower (ptyrun: 168 x 36), so nothing rewraps.
-            await page.evaluate('window.__termFit && window.__termFit()').catch(() => null);
+            // The size the server printed for (ptyrun: 168 x 36), so nothing rewraps or lands on the wrong row.
+            await page.evaluate(`window.__termSize && window.__termSize(${server.cols}, ${server.rows})`).catch(() => null);
+            type Found = { line: number; viewportY: number; baseY: number; rows: number; rowPx: number };
+            const findError = async (): Promise<Found | null> =>
+              (await page
+                .evaluate(`window.__termFindLast && window.__termFindLast(${JSON.stringify(SERVER_ERROR_PATTERN)})`)
+                .catch(() => null)) as Found | null;
+            await page.evaluate('window.__termHide && window.__termHide(true)').catch(() => {});
             await sleep(300);
-            const run = await streamServerTerminal(server, write, { signal: abort });
+            const run = await streamServerTerminal(server, write, {
+              signal: abort,
+              // Open on the prompt and the command that started this server, then go down to the error. Too far
+              // away to scroll by hand: open where the terminal stands, at its end, and scroll up from there.
+              onHead: async (whole) => {
+                await writes;
+                const e = await findError();
+                if (whole && e && e.line - e.rows <= 150) await page.evaluate('window.__termTop && window.__termTop()').catch(() => {});
+                await page.evaluate('window.__termHide && window.__termHide(false)').catch(() => {});
+              },
+            });
             await writes;
             console.log(`   🖥️  Server terminal (${server.name}): ${run.bytes} bytes from ${basename(server.ptyFile)}`);
-            // The error may have scrolled above the screen (a rebuild printed after it): scroll the
-            // terminal up to it with the wheel, as a person looking for it would.
-            const found = (await page
-              .evaluate(`window.__termFindLast && window.__termFindLast(${JSON.stringify(SERVER_ERROR_PATTERN)})`)
-              .catch(() => null)) as { linesUp: number; line: number; viewportY: number; rowPx: number } | null;
-            if (found && found.linesUp > 0) {
+            // The error is above or below the screen: scroll the terminal to it with the wheel, as a person
+            // looking for it would.
+            const found = await findError();
+            const target = found ? Math.min(found.baseY, Math.max(0, found.line - (found.line < found.viewportY ? 2 : found.rows - 8))) : 0;
+            const onScreen = found && found.line >= found.viewportY && found.line < found.viewportY + found.rows - 1;
+            if (found && !onScreen) {
               const box = (await page
                 .evaluate(`(function(){var r=document.getElementById('term-host').getBoundingClientRect();return {x:r.left+r.width*0.45,y:r.top+r.height*0.5};})()`)
                 .catch(() => null)) as { x: number; y: number } | null;
@@ -1350,17 +1428,19 @@ export class RecordingEngine {
                 await humanGlide(page, box.x + between(-60, 60), box.y + between(-40, 40));
                 await sleep(between(250, 500));
                 // Short wheel turns, checking where the terminal is after each one, until the error
-                // line sits near the top (xterm's pixels-per-line differs from the row height).
-                const target = Math.max(0, found.line - 2);
-                for (let turn = 0; turn < 12; turn++) {
+                // line is on screen (xterm's pixels-per-line differs from the row height).
+                const down = target > found.viewportY;
+                for (let turn = 0; turn < 24; turn++) {
                   const y = Number(await page.evaluate('window.__termViewportY && window.__termViewportY()').catch(() => target));
-                  if (!(y > target)) break;
-                  const lines = Math.min(8, y - target);
-                  await smoothWheelBurst(-Math.max(1, Math.round(lines * found.rowPx * 0.5)), (d) => page.mouse.wheel(0, d));
+                  const left = down ? target - y : y - target;
+                  if (!(left > 0)) break;
+                  const lines = Math.min(down ? 12 : 8, left);
+                  const px = Math.max(1, Math.round(lines * found.rowPx * 0.5));
+                  await smoothWheelBurst(down ? px : -px, (d) => page.mouse.wheel(0, d));
                   await sleep(between(120, 260));
                 }
                 const at = await page.evaluate('window.__termViewportY && window.__termViewportY()').catch(() => null);
-                console.log(`   🖥️  Scrolled up to the error (line ${found.line}, top row now ${at})`);
+                console.log(`   🖥️  Scrolled ${down ? 'down' : 'up'} to the error (line ${found.line}, top row now ${at})`);
               }
             }
             // Hold on the screen so it can be read before the clip ends.
@@ -2080,7 +2160,7 @@ export class RecordingEngine {
       }
     }
 
-    const { browser, context, page } = await this.openStage(config.docUrl, config.docStorage, config.fakeMicWav, isLookB() ? { demoOrigin: config.demoUrl } : undefined);
+    const { browser, context, page } = await this.openStage(config.docUrl, config.docStorage, config.fakeMicWav, isLookB() ? { demoOrigin: config.demoUrl, docOnly: shaped || !!config.docOnly } : undefined);
     setTimelinePage(
       config.id,
       config.docUrl,
@@ -2206,6 +2286,12 @@ export class RecordingEngine {
 
         // Emulator window (overlays/emulator-window.ts): VS Code stays up until the demo opens over it.
         emulator = emulatorDemo() && !service;
+        // The page's servers in their terminal, on quickstart and finding pages only (`terminalBeat` overrides).
+        const quickstart = /(^|\/)quickstart$/.test(config.docPath.split(/[?#]/)[0]);
+        const finding = isFlowV2() || Boolean(all.FINDING_NOTES[config.id] || all.FINDING_EVIDENCE[config.id]) || all.KNOWN_ISSUE.has(config.id);
+        if (!service && !isFast() && (config.terminalBeat ?? (quickstart || finding))) {
+          await this.showRunningServers(page, config, ideTabs, logSources);
+        }
         // Straight to the terminal when this page has a server to show starting;
         // otherwise back to the browser for the demo.
         const nextApp = service ? 'terminal' : 'chrome';

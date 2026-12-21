@@ -479,6 +479,8 @@ async function main(): Promise<void> {
     }
   }
 
+  // The browser stays up between clips; left open it keeps this process alive after the summary.
+  await engine.shutdown();
   if (results.some((r) => !r.success) || demoExit !== 0) process.exit(1);
 }
 

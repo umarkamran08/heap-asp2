@@ -244,3 +244,16 @@ d46deba8b58b9e8f  doc-pace.ts
 3a930923d16217aa  overlays/hold-motion.ts
 1168da541388b700  overlays/hold-motion.ts
 855bf06921c50901  engine.ts
+# before the real-shell server terminal, the servers beat, the Open dialog and plain prompts (2026-12-21)
+223e2440401a10cd  actions.ts
+8b1747b0cbe812bd  cli/terminal.ts
+57b53a7fb4b25b0b  engine.ts
+3334cf0dfbf4b752  server-terminal.ts
+5d04f9b110d2c084  types.ts
+a5450279e4612a16  cli/session.ts
+# before every run warmed the agent endpoint and its /info (2026-12-21)
+6830bb6304e6645a  prewarm.ts
+# before doc-only clips lost the localhost tab (2026-12-21)
+8717d6685e15d759  engine.ts
+f81a35c62b268ff0  overlays/browser-frame.ts
+7c1901615a91526d  overlays/look-b.ts

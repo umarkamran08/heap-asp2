@@ -18,7 +18,7 @@ PTYRUN="node $(pwd)/.qa/tools/ptyrun.cjs"
 
 cd my-copilot-app
 # Doc: `export OPENAI_API_KEY=sk-...` then `npx tsx server.ts`; the key comes from backend/.env (gitignored).
-(PORT=8360 $PTYRUN ../logs/runtime-8360.log --name "npx tsx server.ts" -- npx tsx --env-file=../backend/.env server.ts) &
-(PORT=8362 $PTYRUN ../logs/runtimes-8362.log --name "npx tsx server.pages.ts" -- npx tsx server.pages.ts) &
+($PTYRUN ../logs/runtime-8360.log --name "npx tsx server.ts" -- PORT=8360 npx tsx --env-file=../backend/.env server.ts) &
+($PTYRUN ../logs/runtimes-8362.log --name "npx tsx server.pages.ts" -- PORT=8362 npx tsx server.pages.ts) &
 ($PTYRUN ../logs/vite-5360.log --name "npm run dev" -- npm run dev) &
 wait

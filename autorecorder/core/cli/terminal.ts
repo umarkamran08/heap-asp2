@@ -42,6 +42,9 @@ export interface TerminalRenderOptions {
 
   /** Live mode: image of the screen before the switch (data URL), shown behind the window. */
   backdrop?: string;
+
+  /** Live mode: several tabs in one window (titles, the first one is open), each with its own terminal. */
+  tabs?: string[];
 }
 
 /** Resolves a file inside the installed @xterm/xterm package. */
@@ -80,6 +83,7 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
   const isBash = /MINGW|bash/i.test(title);
   const isPs = /PowerShell/i.test(title);
   const live = Boolean(opts.live);
+  const tabs = live && opts.tabs?.length ? opts.tabs : [title];
 
   const xtermCss = xtermAsset('css/xterm.css');
   const xtermJs = xtermAsset('lib/xterm.js');
@@ -148,7 +152,7 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
     flex: none;
     user-select: none;
   }
-  #tab {
+  .tab {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -164,15 +168,19 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
     font-weight: ${isPs ? 600 : 400};
     box-sizing: border-box;
   }
-  #tab .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #tab .x { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: #cfcfcf; }
+  .tab .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tab .x { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: #cfcfcf; }
+  ${tabs.length > 1 ? `#titlebar .tab { cursor: default; } #titlebar .tab:not(.on) { background: transparent; color: #cfcfcf; }
+  #titlebar .tab:not(.on):hover { background: #3a3a3a; } #titlebar .tab:not(.on) .x { visibility: hidden; }` : ''}
   .tb-btn { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #cfcfcf; margin-bottom: 0; }
   #drag { flex: 1; height: 40px; }
   #controls { display: flex; align-self: flex-start; }
   #controls span { width: 46px; height: 40px; display: flex; align-items: center; justify-content: center; }
   .tb-sep { width: 1px; height: 18px; background: #4a4a4a; margin: 0 4px 7px 4px; align-self: flex-end; }
   #term-host { flex: 1; padding: 8px; background: #0c0c0c; overflow: hidden; }
+  .pane[hidden] { display: none; }
   .xterm .xterm-viewport { overflow: hidden !important; background-color: #0c0c0c !important; }
+  .xterm .xterm-scrollable-element > .scrollbar { display: none !important; } /* xterm draws its own on hover: one bar only */
   /* Overlay scrollbar: a thin thumb on the right, no track. */
   #sb { position: absolute; right: 2px; width: 6px; border-radius: 3px; background: rgba(255,255,255,.28); top: 48px; height: 120px; display: none; }
   #window { position: relative; }
@@ -183,7 +191,7 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
   <div id="desktop">
     <div id="window">
       <div id="titlebar">
-        <div id="tab">${profileIcon}<span class="t">${escapeHtml(title)}</span><span class="x"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="#cfcfcf" stroke-width="1.1"/></svg></span></div>
+        ${tabs.map((t, i) => `<div class="tab${i ? '' : ' on'}" id="term-tab-${i}">${profileIcon}<span class="t">${escapeHtml(t)}</span><span class="x"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="#cfcfcf" stroke-width="1.1"/></svg></span></div>`).join('')}
         <span class="tb-btn"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="#cfcfcf" stroke-width="1.1"/></svg></span>
         <span class="tb-sep"></span>
         <span class="tb-btn" style="width:24px"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 3.5 5 7l3.5-3.5" stroke="#cfcfcf" stroke-width="1.1" fill="none"/></svg></span>
@@ -194,7 +202,7 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
           <span><svg width="10" height="10" viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="#e8e8e8" stroke-width="1"/></svg></span>
         </div>
       </div>
-      <div id="term-host"></div>
+      <div id="term-host">${tabs.map((_, i) => `<div class="pane"${i ? ' hidden' : ''}></div>`).join('')}</div>
       <div id="sb"></div>
     </div>
   </div>
@@ -207,7 +215,8 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
   var ROWS = ${cast.header.height};
   var MONO = ${JSON.stringify(MONO_STACK)};
 
-  var term = new window.Terminal({
+  var LIVE = ${live};
+  var newTerm = function () { return new window.Terminal({
     cols: COLS,
     rows: ROWS,
     fontSize: ${fontSize},
@@ -238,12 +247,36 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
       brightCyan: '#61d6d6',
       brightWhite: '#f2f2f2'
     }
-  });
+  }); };
+  // One terminal per tab; \`term\` is always the open tab's.
+  var panes = Array.prototype.slice.call(document.querySelectorAll('#term-host .pane'));
+  var terms = panes.map(newTerm);
+  var term = terms[0];
   window.__termReady = (document.fonts && document.fonts.load
     ? document.fonts.load('${fontSize}px ' + MONO.split(',')[0]).catch(function () {})
     : Promise.resolve()
   ).then(function () {
-    term.open(document.getElementById('term-host'));
+    // A hidden pane has no size to measure: open each terminal while its pane shows.
+    terms.forEach(function (t, i) {
+      panes.forEach(function (p, k) { p.hidden = k !== i; });
+      t.open(panes[i]);
+    });
+    window.__termTab(0);
+    // Replay: the window is as tall as the grid, or the newest lines fall below its edge (32 rows need more than 620px).
+    var row = document.querySelector('.pane:not([hidden]) .xterm-rows > div');
+    var ch = row && row.offsetHeight; // unscaled: the window may still be zooming in
+    if (!LIVE && ch > 4) document.getElementById('window').style.height = Math.min(1000, Math.max(620, Math.ceil(40 + 16 + ch * ROWS))) + 'px';
+  });
+
+  // Live mode: open tab \`i\` (its title was clicked). The open terminal has the focus, so its cursor blinks.
+  window.__termTab = function (i) {
+    panes.forEach(function (p, k) { p.hidden = k !== i; });
+    document.querySelectorAll('#titlebar .tab').forEach(function (el, k) { el.classList.toggle('on', k === i); });
+    term = terms[i];
+    if (LIVE) { term.refresh(0, term.rows - 1); term.focus(); updateScrollbar(); }
+  };
+  if (LIVE) document.querySelectorAll('#titlebar .tab').forEach(function (el, i) {
+    el.addEventListener('click', function () { window.__termTab(i); });
   });
 
   // Fits the terminal grid to the window: measures one cell of the real font
@@ -258,35 +291,53 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
       var cw = probe.getBoundingClientRect().width / 50;
       probe.remove();
       // Row height as xterm draws it (it rounds the line height up to whole px).
-      var row = document.querySelector('.xterm-rows > div');
+      var row = document.querySelector('.pane:not([hidden]) .xterm-rows > div');
       var ch = row && row.getBoundingClientRect().height > 4 ? row.getBoundingClientRect().height : Math.ceil(${fontSize} * 1.2);
       var cols = Math.max(40, Math.floor((host.clientWidth - 16 - 4) / cw));
       var rows = Math.max(10, Math.floor((host.clientHeight - 16) / ch));
-      term.resize(cols, rows);
+      terms.forEach(function (t) { t.resize(cols, rows); });
+      return { cols: cols, rows: rows };
+    });
+  };
+
+  // Live mode, a server's own terminal: the exact size it printed for (a screen clear or an absolute cursor
+  // move lands wrong in a taller grid), with the window drawn to that height.
+  window.__termSize = function (cols, rows) {
+    return window.__termFit().then(function (max) {
+      cols = Math.min(cols, max.cols);
+      rows = Math.min(rows, max.rows);
+      terms.forEach(function (t) { t.resize(cols, rows); });
+      var row = document.querySelector('.pane:not([hidden]) .xterm-rows > div');
+      var ch = row && row.offsetHeight; // unscaled: the window may still be zooming in
+      if (ch > 4) document.getElementById('window').style.height = Math.ceil(40 + 16 + ch * rows) + 'px';
       return { cols: cols, rows: rows };
     });
   };
 
   // Live mode: the caller writes a running PTY's output straight in, as it
   // arrives (the failure terminal). Resolves once xterm has drawn the chunk.
-  // The thin scrollbar thumb appears once output has scrolled, like the real one.
-  var written = 0;
-  window.__termWrite = function (data) {
+  // The thin scrollbar thumb appears once output has scrolled, like the real one, and follows the view.
+  var updateScrollbar = function () {
+    var b = term.buffer.active;
+    var sb = document.getElementById('sb');
+    if (!(b.baseY > 0)) { sb.style.display = 'none'; return; }
+    sb.style.display = 'block';
+    var H = document.getElementById('term-host').clientHeight - 8;
+    var h = Math.max(40, H * term.rows / (b.baseY + term.rows));
+    sb.style.height = h + 'px';
+    sb.style.top = (44 + (H - h) * b.viewportY / b.baseY) + 'px';
+  };
+  if (LIVE) setInterval(updateScrollbar, 60); // xterm reports no event for a wheel scroll
+  window.__termWrite = function (data, tab) {
     return window.__termReady.then(function () {
-      return new Promise(function (r) { term.write(data, r); });
-    }).then(function () {
-      written += (data.match(/\\n/g) || []).length;
-      var sb = document.getElementById('sb');
-      if (written > term.rows) {
-        sb.style.display = 'block';
-        var total = written + 1;
-        var H = document.getElementById('term-host').clientHeight - 8;
-        var h = Math.max(40, H * term.rows / total);
-        sb.style.height = h + 'px';
-        sb.style.top = (44 + H - h) + 'px';
-      }
+      return new Promise(function (r) { (tab === undefined ? term : terms[tab]).write(data, r); });
     });
   };
+
+  // Live mode: scroll to the first line (the prompt with the typed command). \`tab\`: default the open one.
+  window.__termTop = function (tab) { (tab === undefined ? term : terms[tab]).scrollToTop(); };
+  // Live mode: nothing is drawn in the window until the output is in place (no flash of its last screen).
+  window.__termHide = function (on) { document.getElementById('term-host').style.opacity = on ? '0' : '1'; };
 
   // Live mode: where the last line matching \`pattern\` sits relative to the screen. linesUp > 0 when
   // it has scrolled above the visible rows (the caller wheel-scrolls up to it, as a person would).
@@ -296,8 +347,8 @@ export function generateTerminalHtml(opts: TerminalRenderOptions): string {
     for (var i = b.length - 1; i >= 0; i--) {
       var line = b.getLine(i);
       if (line && re.test(line.translateToString(true))) {
-        var row = document.querySelector('.xterm-rows > div');
-        return { linesUp: Math.max(0, b.viewportY - i + 2), line: i, viewportY: b.viewportY, rowPx: row ? row.getBoundingClientRect().height : 18 };
+        var row = document.querySelector('.pane:not([hidden]) .xterm-rows > div');
+        return { linesUp: Math.max(0, b.viewportY - i + 2), line: i, viewportY: b.viewportY, baseY: b.baseY, rows: term.rows, rowPx: row ? row.getBoundingClientRect().height : 18 };
       }
     }
     return null;

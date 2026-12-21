@@ -23,13 +23,16 @@ export async function prewarmDemoRoutes(
   // simply absent and every page qualifies.
   const bootsItself = (p: PageRecordConfig): boolean => Boolean((p as { devServer?: unknown }).devServer);
   const urls = [...new Set(pages.filter((p) => !bootsItself(p) && p.demoUrl).map((p) => p.demoUrl))];
-  // Look B (core/look.ts): also build the agent endpoint off camera (PROJECT.runtimeWarmPath, the one
-  // waitForPageReady warms), so it never compiles inside the take after the `demo` line (rollout
-  // 2026-12-10: 12.4 s). Only when the run has a look-B page; the answer (405 etc.) is irrelevant.
+  // Also build the agent endpoint off camera (PROJECT.runtimeWarmPath, the one waitForPageReady warms),
+  // and the `/info` the chat asks first (a 404 there builds the not-found page). Cold, they compile inside
+  // the take and Next reloads the page: the demo stood frozen for ~10 s with the "1 Issue" pill up, since
+  // nothing could close it (heap-oap1 quickstart, 2026-12-21). The answer (404, 405 etc.) is irrelevant.
   const warmPath = (PROJECT as { runtimeWarmPath?: string }).runtimeWarmPath;
-  if (warmPath && pages.some((p) => p.look === 'b' && !bootsItself(p))) {
+  const endpoints: string[] = [];
+  if (warmPath && pages.some((p) => !bootsItself(p) && p.demoUrl)) {
     try {
-      urls.push(new URL(warmPath, PROJECT.frontendUrl).toString());
+      for (const path of [warmPath, `${warmPath.replace(/\/$/, '')}/info`]) endpoints.push(new URL(path, PROJECT.frontendUrl).toString());
+      urls.push(...endpoints);
     } catch {}
   }
   if (urls.length === 0) return;
@@ -42,8 +45,8 @@ export async function prewarmDemoRoutes(
         const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
         // Read the body so the dev server finishes rendering, not just the headers.
         await res.text().catch(() => {});
-        // The agent endpoint answers a GET with 405/404: it is built all the same.
-        return res.ok || (warmPath && url.endsWith(warmPath) && res.status < 500) ? 'ok' : `HTTP ${res.status}`;
+        // The agent endpoint answers a GET with 404/405: it is built all the same.
+        return res.ok || (endpoints.includes(url) && res.status < 500) ? 'ok' : `HTTP ${res.status}`;
       } catch {
         return 'no answer';
       }

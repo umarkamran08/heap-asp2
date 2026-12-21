@@ -1,0 +1,11 @@
+{
+ "text": "This line just adds browser agents on top. But, uh, on Agent Spec the tool never makes it to my agent, only the chat messages do, and the page doesn't warn you about it.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 13.528,
+ "file": "ca79fa9b574d3c65898e32868a8d19a1.mp3",
+ "clip": "AGENTSPEC-vue-15-WebMcp",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

@@ -70,6 +70,24 @@ it shows the viewer the real terminal error. Keep it; reviewers must not flag it
 grep or the servers is not an overlay). The browser console is not terminal output and is not
 printed there.
 
+**A server's own terminal** (`core/server-terminal.ts`, preferred whenever its `<log>.pty` exists):
+`start-all.sh` runs each server as `node .qa/tools/ptyrun.cjs <log> [--name …] -- [KEY=VALUE …] <command>`.
+ptyrun opens a real PowerShell in a PTY (pwsh, else Windows PowerShell), waits for the prompt, types the
+command and keeps the raw stream from that prompt on in `<log>.pty` (`<log>` stays plain text with the server's
+output only; `<log>.pty.json` has `mode`: `shell`, `pty` or `pipe`). Leading `KEY=VALUE` words are typed as
+`$env:KEY=VALUE; …`, so **never put a secret there** (keys come from the env or an env file). No shell, no
+prompt in 20 s, `QA_PTY_SHELL=0` or a helper log (the key pool): the command runs in the PTY directly.
+The window opens on the prompt and command, then wheel-scrolls to the error (more than ~150 lines down: it
+opens at the end and scrolls up). Nothing in the stream is edited.
+
+**CLI and dev-server casts** (`core/cli/session.ts`): on Windows the PTY inherits the cursor below the typed
+prompt line (`conptyInheritCursor`), so ConPTY doesn't clear it away; a clear the program prints still works.
+
+**Before the demo** (`showRunningServers()` in `core/engine.ts`): quickstart and finding pages show the same
+streams for about 5 s after the IDE, one tab per server (`serversForPage()`: the frontend on `demoUrl`, plus the
+runtime and agent server only when the page's IDE files name their port or there is one of the kind). Mark:
+`terminal` with detail `servers: …`, no voice line. `terminalBeat` on the page forces it on or off.
+
 Where it comes from:
 
 - `core/engine.ts`, end of the page take: when `recordError` is set, `mark('failure', …)` then
@@ -138,7 +156,7 @@ switch; it never throws (not found → warn, skip) and is a no-op for pages with
 Where the engine gets the list (first match wins):
 1. `findingEvidence?: { text, caption?, clickTab? }[]` on the page definition (`config/pages.config.ts`).
 2. `registerDocEvidence(FINDING_EVIDENCE, { skip: KNOWN_ISSUE })` from `core/doc-evidence`, called
-   once at module load of the repo's actions file (level-2 pages in `skip` get no highlight).
+   once at module load of the repo's actions file (level-2 pages in `skip` get no highlight unless their page config passes `findingEvidence`, AUTORECORDER §2).
 
 Repos that switch over must stop calling `showDocEvidence` after the demo (keep only the Notepad
 part of `showFinding`), or the text is highlighted twice. IDE tabs: `addedText` on an
@@ -155,7 +173,7 @@ overlay init script and IDE HTML are unchanged; look B adds a second init script
 | Browser frame | 145 px (`FRAME_HEIGHT`) tab strip + toolbar + bookmarks bar over doc / demo / dead-link / also pages (shadow root on `<html>`); active tab and URL follow the real `document.title` / `location`; demo = the "localhost:<port>" tab. The page is laid out in the band under it with `body { zoom; transform }` (band height / 1080) from an adopted stylesheet (a `100vh` app stays whole; getBoundingClientRect, elementFromPoint and the mouse stay in viewport px). Root scrollbar hidden there. IDE and terminal windows: no frame | `overlays/look-b.ts`, `overlays/browser-frame.ts` |
 | Docs after the demo | page config `docsAfterDemo: true`: after `result` the hand clicks the docs tab (`doc#2` mark), the evidence items with `after: 'demo'` are highlighted under the next `evidence#n` lines, then the covered pages (`also`); the closing `+` follows the last one. `demoFocus: '<selector>'`: the part of the demo page the hand points at under the `demo` and `result` lines | `also-pages.ts` `showDocsAfterDemo`, `engine.ts` |
 | Docs pace | the hand looks for a page in the sidebar (an entry or two, a hesitation), a beat on the title, reading-sized scroll steps, sometimes past and back, a rest by the text, then the select; every number in `DOC_PACE` | `doc-pace.ts`, `doc-evidence.ts`, `also-pages.ts` |
-| Tabs | the also segment clicks the docs tab (from the demo) or the browser tile (from a terminal); a demo opened from a browser page clicks the localhost tab (`clickFrameTab`) | `engine.ts` |
+| Tabs | the also segment clicks the docs tab (from the demo) or the browser tile (from a terminal); a demo opened from a browser page clicks the localhost tab (`clickFrameTab`). Doc-only clips (`shape: 'doc'`, `docOnly`) have no localhost tab: the docs tab and one New Tab | `engine.ts` |
 | Taskbar | same element and tile ids (chrome, vscode, terminal, notepad), solid style, weather / avatar / background tab titles from a hash of the page id, clock = UTC+5 in the overlay only | `overlays/look-b.ts` |
 | VS Code | terminal panel (frontend `npm run dev` + whitelisted lines of this run's `logs/frontend*.log`, never invented), up to 6 tabs (real sibling files), more of the real tree, Update pill, Go Live, extra activity icons; the versions tab is the frontend `package.json` with its `@copilotkit/*` lines drag-selected under `versions` (no such file: VERSIONS.md) | `ide/look-b.ts`, `ide/generator.ts` (`look` arg), `engine.ts` `withVersionsTab` / `lookBIde` |
 | Editor style | the owner's VS Code: theme `assets/vscode-dark-2026.json` plus bracket-pair colours, Seti icons, Consolas first and the embedded Cascadia as fallback (Consolas can't be redistributed: film on Windows, `../ci/README.md`), 125% sizes, selection `#245c74` drawn as one rounded block with only the cursor-end line's number bright | `ide/look-b.ts` |

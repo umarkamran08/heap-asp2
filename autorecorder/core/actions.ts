@@ -4,6 +4,7 @@ import { consoleMark, fatalConsoleError } from './console-capture';
 import { dismissAlertOverlay, installAlertOverlay } from './overlays/alert-dialog';
 import { beat, humanClick, humanGlide, idleDrift, sleep } from './overlays/cursor';
 import { chance, humanType, pause, planTypo } from './overlays/human';
+import { typedPrompt } from './prompt-style';
 import { TIMEOUTS } from './timeouts';
 import { checkExpectUi, logStep } from './ui-log';
 import { RUN_ERROR_QUIET_MS, RUN_QUIET_MS, endedSince, startRunWatch } from './run-watch';
@@ -442,9 +443,10 @@ export interface SendPromptOptions {
  */
 export async function sendPrompt(
   page: Page,
-  prompt: string,
+  text: string,
   options: SendPromptOptions = {},
 ): Promise<number> {
+  const prompt = typedPrompt(text); // simple, lowercase (core/prompt-style.ts)
   const {
     inputSelector = DEFAULT_INPUT_SELECTOR,
     submitSelector = DEFAULT_SUBMIT_SELECTOR,

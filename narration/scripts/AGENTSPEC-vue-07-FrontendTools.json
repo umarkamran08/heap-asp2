@@ -9,11 +9,15 @@
   },
   {
    "at": "evidence",
-   "text": "So this snippet gives the agent a tool to filter the incidents."
+   "text": "So this is a tool for the agent, to filter the incidents on the page."
+  },
+  {
+   "at": "evidence#2",
+   "text": "And it says my agent finds it through the runtime. But, uh, an Agent Spec agent doesn't, it only gets the chat messages, and the page doesn't say what to add for it."
   },
   {
    "at": "ide",
-   "text": "This is my project, so this file has the code from the page,"
+   "text": "This is my project, so this is the same filter tool,"
   },
   {
    "at": "versions",
@@ -29,11 +33,11 @@
   },
   {
    "at": "result",
-   "text": "Uh, it replies, but as you can see the filter still says all."
+   "text": "Uh, it replies, but the filter still says all, because it never found that tool."
   },
   {
    "at": "+",
-   "text": "The tool never reaches the Agent Spec agent. So please look into this one. Thank you."
+   "text": "So please add the Agent Spec part here. Thank you."
   }
  ],
  "page": "frontend-tools"

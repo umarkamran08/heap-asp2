@@ -339,7 +339,13 @@
     "evidence": [
      {
       "text": "name: \"filter_incidents\",",
-      "caption": "The Agent Spec agent never gets this tool"
+      "select": "name: \"filter_incidents\",",
+      "caption": "Registered in the browser"
+     },
+     {
+      "text": "Your agent discovers the name, description, and parameter schema through the runtime connection.",
+      "select": "Your agent discovers the name, description, and parameter schema through the runtime connection.",
+      "caption": "Not true for Agent Spec: the tool never reaches the agent"
      }
     ],
     "note": [
@@ -387,7 +393,13 @@
     "level": 1,
     "evidence": [
      {
+      "text": "CopilotKit sends that schema to the agent when it registers the frontend tool",
+      "select": "CopilotKit sends that schema to the agent when it registers the frontend tool",
+      "caption": "The promise"
+     },
+     {
       "text": "name: \"show_weather\",",
+      "select": "name: \"show_weather\",",
       "caption": "The Agent Spec agent never gets this tool"
      }
     ],
@@ -495,7 +507,13 @@
     "level": 1,
     "evidence": [
      {
+      "text": "The runtime adds the MCP Apps middleware to every registered agent.",
+      "select": "The runtime adds the MCP Apps middleware to every registered agent.",
+      "caption": "The promise"
+     },
+     {
       "text": "mcpApps: {",
+      "select": "mcpApps: {",
       "caption": "The MCP tools never reach the Agent Spec agent"
      }
     ],
@@ -827,7 +845,13 @@
     "level": 1,
     "evidence": [
      {
+      "text": "Your agent calls the tool as before.",
+      "select": "Your agent calls the tool as before.",
+      "caption": "The promise"
+     },
+     {
       "text": "webmcp: true,",
+      "select": "webmcp: true,",
       "caption": "The Agent Spec agent never gets this tool"
      }
     ],

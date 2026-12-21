@@ -1,0 +1,11 @@
+{
+ "text": "And this is the setup, it's all in the runtime. But, uh, an Agent Spec agent never reads the tools that this adds, only the chat messages, and the page has nothing about that.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 13.992,
+ "file": "cd28b05ecea9b7792aca9ec2f1b9ddf1.mp3",
+ "clip": "AGENTSPEC-vue-10-McpApps",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

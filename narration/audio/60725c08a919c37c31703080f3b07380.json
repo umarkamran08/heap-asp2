@@ -1,0 +1,11 @@
+{
+ "text": "But, uh, it says it can't access that tool, so it never got it.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 6.304,
+ "file": "60725c08a919c37c31703080f3b07380.mp3",
+ "clip": "AGENTSPEC-vue-15-WebMcp",
+ "at": "result",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

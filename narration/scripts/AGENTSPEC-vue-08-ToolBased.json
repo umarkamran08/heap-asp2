@@ -9,11 +9,15 @@
   },
   {
    "at": "evidence",
-   "text": "This snippet gives the agent a weather card that it can show in the chat."
+   "text": "So it says CopilotKit sends my component to the agent, as a tool."
+  },
+  {
+   "at": "evidence#2",
+   "text": "And this is that tool, the weather card. But, uh, with Agent Spec the tools get dropped before the agent, it only reads the chat messages, and nothing on this page says so."
   },
   {
    "at": "ide",
-   "text": "This is my project, with the code from the page in it,"
+   "text": "This is my project, with that weather card in it,"
   },
   {
    "at": "versions",
@@ -29,11 +33,11 @@
   },
   {
    "at": "result",
-   "text": "But, uh, as you can see there's no card, it just says it can't get live weather."
+   "text": "But, uh, there's no card, it just says it can't get live weather, so it doesn't know about the tool."
   },
   {
    "at": "+",
-   "text": "The Agent Spec agent never gets this tool. So please take a look. Thank you."
+   "text": "So please show what an Agent Spec agent needs here. Thank you."
   }
  ],
  "page": "tool-based"

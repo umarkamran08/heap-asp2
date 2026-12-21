@@ -10,7 +10,7 @@ Checks (rubric: instructions/REVIEW.md):
   - partly black: a band of dark rows covering >= 35% of the screen (not fully black, which
     blackdetect catches) for >= 4 s outside the terminal segments: a page that painted only a strip
   - timeline marks: in order, inside the video, first mark early, no long unmarked tail
-  - required segments for the expected status (❌/⚠️: doc, demo, evidence, notepad; ✅: no notepad). Doc-shaped clips (AUTORECORDER §2b; the timeline's
+  - required segments for the expected status (❌/⚠️: doc, demo, evidence, and notepad on level 1; ✅: no notepad). Doc-shaped clips (AUTORECORDER §2b; the timeline's
     `page.shape`, which the recorder copies from the page config, with `page.level`): `doc` needs doc +
     evidence, `doc-terminal` also terminal, and either one notepad on level 1; no demo, no ide.
     Look B (`page.look: "b"`): never a notepad, even on level 1; the clip ends after the closing line
@@ -367,9 +367,9 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
             required |= {"notepad"}
     else:
         required = {"doc", "demo"}
-        # Level 2 (already reported, the timeline's `page.level`): the short clip ends after the demo, so
-        # no evidence highlight and no Notepad are required (AUTORECORDER §2b / §2c).
-        if expect_status in ("❌", "⚠️") and page_info.get("level", 1) != 2:
+        # Every finding clip shows the faulty doc text, level 2 too (owner 2026-12-21). Level 2 (already
+        # reported, the timeline's `page.level`) and look B have no Notepad (AUTORECORDER §2 / §2c).
+        if expect_status in ("❌", "⚠️"):
             required |= {"evidence"} | (set() if no_notepad else {"notepad"})
     missing = sorted(k for k in required if k not in kinds) if tl else []
     if missing:

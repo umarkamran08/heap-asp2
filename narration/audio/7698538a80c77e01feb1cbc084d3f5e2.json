@@ -1,0 +1,11 @@
+{
+ "text": "And this is that tool, the weather card. But, uh, with Agent Spec the tools get dropped before the agent, it only reads the chat messages, and nothing on this page says so.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 12.65,
+ "file": "7698538a80c77e01feb1cbc084d3f5e2.mp3",
+ "clip": "AGENTSPEC-vue-08-ToolBased",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}
