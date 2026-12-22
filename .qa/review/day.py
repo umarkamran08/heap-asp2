@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Supervisor entry point: packets for every downloaded run of a day, auto-pass lines, Haiku batches of 5
-(owner, 2026-11-24; auto-pass 2026-12-04, removed 2026-12-07: every clip is reviewed, REVIEW §11).
+"""Supervisor entry point: packets for every downloaded run of a day, auto-pass lines, Sonnet batches of 5
+(owner, 2026-11-24; auto-pass 2026-12-04, removed 2026-12-07: every clip is reviewed, REVIEW §5).
 
     python 2-shared/qa-kit/review/day.py 3-output/<date> [--repos heap-ntg1,heap-oap1] [--at-run-commit] [--post-upload]
                                                          [--out <review root>]
@@ -11,7 +11,7 @@ newest take of every clip:
   - every clip goes to <review>/packets/batches.json, 5 per batch, defect-flagged clips spread over the batches.
     Clips packet.py marks `auto_pass` (clean ✅) are reviewed too (owner, 2026-12-07); the label only tells the
     reviewer every automatic check passed. <review>/verdicts/auto-pass.jsonl is rewritten empty.
-Second-agent verify of the first verdicts: verify.py.
+Since 2026-12-22 the review itself is cases.py + results.py; these packets only help to dig in.
 
 The CI report job already builds each run's packets (ci_build.py, artifact run-<date>-review): when
 <run>/review/packets/index.json is there it is copied and used as is. --rebuild builds them here again (the repo's
@@ -146,7 +146,7 @@ def main():
         for c in sorted(auto, key=lambda c: (c["repo"], c["clip"])):
             seen = ", ".join(c.get("ui_seen") or [])
             f.write(json.dumps({"clip": c["clip"], "repo": c["repo"], "run": c["run"], "auto": True,
-                                "saw": f"not reviewed (REVIEW §11): every checkpoint ok, Expected UI seen: {seen}",
+                                "saw": f"not reviewed (REVIEW §5): every checkpoint ok, Expected UI seen: {seen}",
                                 "verdict": "pass", "observed_status": "✅", "evidence": "log: checkpoints + Expected UI",
                                 "confidence": 1.0, "flags": [], "dug_in": False}, ensure_ascii=False) + "\n")
     batches = make_batches(items, a.batch, dirs)
@@ -175,7 +175,7 @@ def make_batches(items, size, dirs):
 
 
 def batch_entry(c, dirs):
-    """One clip for a reviewer or verifier: sheets, card and the dig-in paths (REVIEW §10 step 3)."""
+    """One clip for a reviewer or verifier: sheets, card and the dig-in paths (REVIEW §5 step 3)."""
     d = c.get("dig_in") or {}
     return {"clip": c["clip"], "repo": c["repo"], "run": c["run"], "status": c.get("status"),
             "sheet": os.path.join(c["dir"], c["sheet"]) if c.get("sheet") else None,

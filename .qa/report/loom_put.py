@@ -1,8 +1,17 @@
 """PUT a file to an S3 presigned-style URL with AWS SigV4 (stdlib only).
 Usage: python loom_put.py <recipe.json> <file>
 recipe.json = the data object returned by createLoomObjectUpload (putUrl, putHeaders, awsSigV4).
+Refuses a file without an `ok` review (gate.py).
 Prints only the HTTP status (and error body on failure); never prints credentials."""
-import datetime, hashlib, hmac, json, sys, urllib.parse, urllib.request
+import datetime, hashlib, hmac, json, os, sys, urllib.parse, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gate import why_blocked
+
+blocked = why_blocked(sys.argv[2])
+if blocked:
+    print("NOT UPLOADED:", blocked)
+    sys.exit(3)
 
 recipe = json.load(open(sys.argv[1], encoding="utf-8"))
 recipe = recipe.get("data", recipe)

@@ -318,7 +318,7 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     duration = ffprobe_duration(clip)
 
     issues: list[str] = []          # recording problems: likely a rerecord
-    status_signals: list[str] = []  # evidence against the expected status: a human/Haiku re-checks
+    status_signals: list[str] = []  # evidence against the expected status: a human/Sonnet re-checks
     look_at: list[str] = []         # things to look at, not judged here (red runs)
     warnings: list[str] = []
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Review packets: one contact sheet + one card per clip, for a Haiku reviewer (owner, 2026-11-24).
+"""Review packets: one contact sheet + one card per clip, for a Sonnet reviewer (owner, 2026-11-24).
 
     python packet.py <run-dir> --assignment <repo>/assignment.json --out <dir> [--post-upload] [--jobs 4]
 
@@ -8,7 +8,7 @@ autorecorder/config, autorecorder/actions, narration/scripts) are read next to t
 snapshot of the repo at the run's commit works too (see day.py --at-run-commit).
 
 Writes <out>/<clip>.sheet.jpg, <out>/<clip>.card.md, <out>/index.json. Stdlib + ffmpeg/ffprobe only, no LLM.
-index.json also says per clip whether it may skip the LLM review (`auto_pass`, REVIEW §11) and, when not, why
+index.json also says per clip whether it may skip the LLM review (`auto_pass`, REVIEW §5) and, when not, why
 (`review_why`), plus the dig-in paths a reviewer or verifier opens (run dir, video, events, frames, config).
 """
 from __future__ import annotations
@@ -341,7 +341,7 @@ def chk_reply_only(status, cps):
     return []
 
 
-# ---------------------------------------------------------------- auto-pass (REVIEW §11, owner 2026-12-04)
+# ---------------------------------------------------------------- auto-pass (REVIEW §5, owner 2026-12-04)
 
 def drift_info(run_dir):
     """{docPath: state} and the set of new docPaths from <run>/drift/drift.json, or None when the run has none."""

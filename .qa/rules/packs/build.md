@@ -29,7 +29,7 @@ Never use a full humanized take to find out what a page does.
   3. **Build-only** (last): errors that appear only in `tsc` / `next build` / `vue-tsc` / `vite build`. Next dev never type-checks; `ng serve` does, so Angular TS errors are dev blockers.
 
 ## QA-RULES §6. Approval
-- **No approval needed:** Claude Code writes findings, sets statuses and generates voice-over directly, from probe evidence and the local Haiku review, then tells the owner what it changed. The owner reviews afterwards and reverts what's wrong.
+- **No approval needed:** Claude Code writes findings, sets statuses and generates voice-over directly, from probe evidence and the local Sonnet review, then tells the owner what it changed. The owner reviews afterwards and reverts what's wrong.
 - Every finding still needs evidence (probe result, error text, frame) and follows QA-RULES §5 and §8a. When genuinely unsure between levels, pick by QA-RULES §8a and say so in the summary.
 - CI never writes findings (no LLM in CI).
 

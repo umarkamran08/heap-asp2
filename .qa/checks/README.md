@@ -1,7 +1,7 @@
 # qa-kit/checks
 
 Free, deterministic checks for recorded clips. No LLM, no secrets, no network: safe in CI.
-Their output is one of the inputs of the Haiku clip review ([instructions/REVIEW.md](../../instructions/REVIEW.md)).
+Their output is one of the inputs of the Sonnet clip review ([instructions/REVIEW.md](../../instructions/REVIEW.md)).
 
 Needs Python 3.10+ with `numpy`, and `ffmpeg`/`ffprobe` on PATH.
 

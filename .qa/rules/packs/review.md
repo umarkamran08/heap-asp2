@@ -1,34 +1,32 @@
 # Review pack: judging recorded clips
 
-Who reviews: every clip, clean ✅ ones included (no auto-pass, REVIEW §11). **New repo** first run: ✅ clips → Haiku, 5 per agent; ❌/⚠️ clips → Opus low, 7–10 per agent. **Retest day:** Haiku for every clip, 5 per agent, with REVIEW §10 on top of this brief. Every non-`pass` verdict then goes to a second, independent verifier agent (REVIEW §11).
+No video is uploaded and no link enters a report before this review is saved for that exact file (REVIEW §8). It covers every clip, ✅ and ❌/⚠️, on every day and after every refilm or re-mix.
 
-You are one of several independent reviewers. You get **5 recorded clips** from one CI run and
-judge each one on its own. You never see the other agents' work and you never edit anything: you
-only read and report. Claude Code decides from your verdicts; nothing you say is written to `FINDINGS.md`
-or the report automatically (QA-RULES §6).
+Related: QA-RULES §8, §8a (status criteria), AUTORECORDER (how clips are made), VOICE (narration). Scripts: `2-shared/qa-kit/review/`.
 
-Related: QA-RULES (status criteria, verbatim code, HARNESS edits),
-AUTORECORDER (how clips are made), VOICE (narration).
-Background heuristics: `qa-kit/checks/haiku-review-notes.md`.
+## REVIEW §1. The flow
+1. **Answer sheet** per doc page, written from the page text alone (REVIEW §6). Reused until the page changes.
+2. **Cases** (`cases.py`, no LLM): from the finished file itself, key frames with a code on each, strips of the whole video, what the voice really says (REVIEW §5).
+3. **One Sonnet 5.6 agent, low effort, up to 5 videos** ([qa-kit/review/CASE-BRIEF.md](../../qa-kit/review/CASE-BRIEF.md)). It sees no clip name, status or note of ours. Pass 1, saved first: is each promised thing on screen? Pass 2: is the video itself fine, and is a failure video's claim shown and true?
+4. **Script** (`results.py read`) compares the answers with the status in `assignment.json`: `ok`, or `look`.
+5. **Main session** opens the frames of every `look` and decides `ok` or `reject` (REVIEW §7).
+6. The owner gets one short list. No status changes without the owner's OK or 2 agreeing runs (QA-RULES §8a).
 
-## REVIEW §1. Where this sits
-CI (no LLM): hold pages whose doc changed and resolve today's package versions (DRIFT) → record the other pages → re-attach saved narration to expected-failure clips at the new
-marks (fit check flags lines that no longer fit) → `qa-kit/checks` → finished failure videos (`speed.py --run` 1.2x → `loom_badge.py` → `names.py`) and review packets (`review/ci_build.py`, from the 1x files) → upload the run artifacts (the 1x narrated files only with `keep_1x`; a ❌/⚠️ packet's `video` is then null locally).
-Locally: Claude Code downloads the run (`qa-kit/tools/fetch_run.py`), collects the CI-built packets (`day.py`: every clip goes to a batch) and splits the rest 5 per Haiku agent (this brief)
-→ every non-`pass` verdict to a verifier agent (`verify.py`) → Claude Code applies the confirmed verdicts (REVIEW §9; owner reviews afterwards) → clips go to `3-output/<date>/deliver/` → Loom links → HTML report.
+At most about 6 agents at once on this laptop.
 
-## REVIEW §2. Inputs per clip
-| Input | Where | Use it for |
-|---|---|---|
-| Frames | `<clip>.frames/NNN-<label>.jpg` (recorder keyframes, one per mark and checkpoint) and `<clip>.checks/red-<t>s.jpg` (one per red run). Extract more with `ffmpeg -ss <t> -i <clip> -frames:v 1 -vf scale=1280:-2 f.jpg` when a segment has none or you need a closer look. | What is actually on screen |
-| Timeline | `<clip>.timeline.json`: `marks` (segment starts), `checkpoints` (`expect` / `observed` / `ok`), `keyframes`, `durationS` | Which segment is where; what the recorder expected and read |
-| Events | `<clip>.events.jsonl`: actions, console, `pageerror`, failed `network`, navigation | The exact error text and when it happened. The docs site logs its own errors: use the segment, not the raw count |
-| Checks | `<clip>.checks.json` from `qa-kit/checks`: `issues`, `status_signals`, `look_at` (red runs), `freezes`, `black`, `events_summary` | Free facts: start here |
-| Expected status | `assignment.json` → `pages[].status` (`✅` `⚠️` `❌`) for the page whose `links[].clip` is this clip | What the report currently says |
-| Finding text | `assignment.json` → `pages[].findings` (numbers), `notes`, `finding`; and those `#N` entries in the repo's `FINDINGS.md` | What the clip is supposed to show, including any HARNESS note |
-| Narration script | `links[].narration` (`{clip, segments:[{at, text}]}`), plus the CI fit result (`<clip>.fit.json`, `lines[].flag`) | What the voice claims; lines CI flagged as not fitting |
+## REVIEW §2. Commands
+`W` = `3-output/<date>/work/review`, `K` = `2-shared/qa-kit/review`. `W/list.txt`: one `<clip>|<finished file>` per line (failure video: the 1.2x file in `<run>/deliver/`, working video: `<run>/videos/<clip>.mp4`).
 
-Schema of timeline/events/frames: `qa-kit/recorder/SCHEMA.md`.
+```sh
+python K/sheets.py need W            # pages without a sheet -> W/docs, W/todo.json; agents write W/sheets (K/SHEET-BRIEF.md)
+python K/sheets.py add W             # checked, saved in 2-shared/sheets/
+python K/hear.py W/list.txt W        # voice to text, local
+python K/cases.py W/list.txt W       # W/cases, W/batches.json, W/key.json (--media 1/1 builds only the images; it resumes)
+# one agent per batch of W/batches.json: "Read CASE-BRIEF.md and follow it. Work folder W. Cases ... Output name bNN."
+python K/results.py read W --date <date>
+python K/results.py decide W --date <date> <case> ok|reject "<why>"
+python 2-shared/qa-kit/report/gate.py <file>...   # may this file go out?
+```
 
 ## REVIEW §3. What a clip looks like
 Segments in order, each starting at a mark. Which of them a clip has depends on the page's shape (AUTORECORDER §2b), level and look (AUTORECORDER §2c): look B and level 2 have no Notepad, shapes A/B have no IDE or app.
@@ -57,92 +55,47 @@ Also never flag: a Next.js error overlay (real errors, evidence), the Next.js is
 error card rendered by CopilotKit or the app, the docs site's own callouts (yellow "Not
 available…", blue/purple "Not supported…"), blue drag-selection.
 
-## REVIEW §5. What to flag
-**Blockers only** (QA-RULES §8a): flag a page failure only when the main feature visibly fails (crash, nothing renders, no reply, error card). Missing imports, harness helpers, type errors, cosmetic gaps are *minor*: mention them in `observations` at most, never as a flag or a status change. A ✅ page that needed an obvious HARNESS fill-in is still ✅.
+## REVIEW §5. Cases
+- Everything is cut from the finished file, so what is reviewed is what is uploaded. Times of the take are moved to the file's times (1.2x, cut wait).
+- Key frames: before the first message, each reply, before and after each click, new cards or errors, the last moment of the app, the end. Frames that look the same are left out; at most 8.
+- Each image carries a random code; a missing or wrong code means it was not opened, and the clip becomes `look`.
+- `key.json` and `meta/` hold clip names and statuses and are never shown to a reviewer.
+- The packets CI builds (`packet.py`, `ci_build.py`, `day.py`: logs, checkpoints, errors per clip) help the main session dig into a `look`. They never decide a clip.
 
+## REVIEW §6. Answer sheets
+- `2-shared/sheets/<name>.json`, written by an Opus agent (low effort) with [qa-kit/review/SHEET-BRIEF.md](../../qa-kit/review/SHEET-BRIEF.md): promise, test steps, 1 to 4 things that must be visible, what a failure looks like, what does not matter. The kind of result, never exact words.
+- Tied to the page's text with the framework name left out: frameworks with the same text share one sheet, and a changed page needs its sheet looked at again.
+- The author sees the page only, never our status, notes or clips. When a sheet asks for more than the page promises, the main session fixes the sheet, not the answer.
+- Clips of docs-only pages need no sheet: their claim is checked against the page text.
 
-| Flag | Meaning |
+## REVIEW §7. Results
+One line per file in `3-output/<date>/review/results.jsonl` (committed): clip, sha256, status, `result`, `verdict`, reasons.
+
+| Answers | `result` |
 |---|---|
-| known failure now works | Expected ❌/⚠️, but the demo plainly does what the doc promises and no defect shows. Checks hint: `status_signals` "every checkpoint passed". |
-| failure's error changed | Still failing, but the on-screen error / the `.error.log` Recorder verdict / the Notepad error differs from the finding text (another message, another place, another cause). |
-| ✅ page now fails | Expected ✅, but the demo shows an error, nothing rendered, a failed checkpoint, or the failure terminal. |
-| glitch | Black stretch, frozen screen past a plausible wait (`checks.freezes[].ok == false`), marks out of order or past the end, clip cut off, a step that clearly misfired (cursor clicking nothing, wrong page, stuck loading), harness trouble that isn't the doc's fault (server not running, connection refused, wrong port, recorder crash before the demo). |
-| injected overlay | Anything drawn onto the page by the recorder: red boxes/outlines, caption pills with explanatory text, arrows, "FINDING" banners. Check every `checks.look_at` red run frame. |
-| missing segment | A ❌/⚠️ finding clip missing a segment its shape, level and look require (AUTORECORDER §2b, §2c): e.g. a full level-1 clip on the original look without doc with evidence (drag-select) → ide → demo → Notepad. A missing Notepad is never a flag on look B or level 2 (they have none); a level-2 clip that ends after the demo is correct, but it needs its evidence like any other. **Sound-off check:** with the sound off, the docs part must show what is wrong or missing in the page; with only the `evidence` lines, the problem must be clear. If not, put `explanation unclear: <what is missing>` in the flags (a script or evidence fix for the next filming, not a `rerecord` on its own). **Added code check:** each block of added code (tags: QA-RULES §2; `ADDED:` lines and `addedText` only) needs an `added` mark (drag-selected in the `ide` segment) and an `added` / `added#n` voice line (`ide +`); if either is absent, flag it. `CHANGED:` / plain `HARNESS` lines never count. Also flag a ✅ clip with a Notepad. |
-| formal Notepad | Headings, numbered/bulleted lists, ALL-CAPS title, long `https://` URLs. Casual lowercase with small typos is correct. |
-| audio-fit | CI's fit flagged a narration line (`overlap`, `gap`, `past-end`): the saved line no longer fits the new marks. Report the line and the flag; never rewrite it (rewrites are local only). An `overlap` now means the recorder's wait for the line failed: verdict `rerecord`. |
-| status honesty | ⚠️ where the main feature visibly fails: the right status is ❌ (QA-RULES §8): flag it. When the clip leaves it unclear, say so in `observations`; another run settles it (QA-RULES §8a). |
+| all `seen` | works |
+| any `not_seen` | fails |
+| any `cant_tell` | unclear |
+| some `seen`, the rest `not_tried` | partly tested |
+| all `not_tried` | not tested |
 
-- **Clip shape (AUTORECORDER §2b):** a shape-A page (`doc`) has no IDE and no demo, and a shape-B page (`doc-terminal`) has no IDE and no app; never flag those as missing segments. Do flag a shape-C page that skipped them, and a shape-A/B clip whose voice talks about running the app.
-- **Combined failure video:** a main page's video covers its `sameAs` pages, which open in the doc step as AUTORECORDER §2a describes. Judge the failure on the main page's own demo; never flag the covered pages for a missing clip (they have none on purpose). Flag a covered page that never opened, a wrong page, a frozen or blank doc, or an `also` line that names pages not shown as `missing segment` (`rerecord`). A covered page that visibly looks different from the main failure goes in the summary as a split candidate, not as a verdict.
+`ok` needs all of: right codes; ✅ page → `works`; ❌ page → not `works`; no serious video problem or black part; for a failure video, the claim is shown and true. A ⚠️ page works with a defect, so only its claim counts.
+Everything else is `look`. The main session opens the frames before deciding and writes the reason; it never decides from the reviewer's words alone.
 
-## REVIEW §6. Verdict per clip (first match wins)
-| Verdict | When |
+## REVIEW §8. No review, no upload
+- `loom_put.py` (the only way a file reaches Loom) refuses a file whose sha256 has no `ok`. `apply_loom.py` refuses the link. `doctor.py` fails on a linked clip filmed from 2026-12-23 on without an `ok`. There is no override switch.
+- A re-mixed, cut or refilmed file is a new file and needs its own review.
+- Never write a link into `assignment.json` by hand or with a one-off script.
+
+## REVIEW §9. Acting on a rejected clip
+
+| What is wrong | Action |
 |---|---|
-| `rerecord` | Injected overlay, glitch, missing segment, formal Notepad, harness trouble. The clip can't be delivered as is. |
-| `new_failure` | Expected ✅, the page now fails. |
-| `finding_resolved` | Expected ❌/⚠️, the known failure now works. |
-| `finding_changed` | Still failing, but the error differs from the finding text. |
-| `status_mismatch` | The clip is valid, but the expected status is wrong for what it shows (e.g. ⚠️ where the main feature fails; ❌ where the page works as published and no doc defect shows). |
-| `pass` | Valid clip, consistent with the expected status and finding text. |
+| Video fault (black, cut off, connection error, wrong page) | Fix the cause, refilm that page (CI `-f pages=<id>`), review the new file. |
+| Voice fault | Fix the line, make the audio again, re-mix, review the new file. |
+| ✅ page `fails` | One-page CI retake. It goes ❌/⚠️ only when that fails the same way again (QA-RULES §8a). |
+| ❌/⚠️ page `works` | Probe or one-page retake; confirmed again → ✅. |
+| `partly tested` / `not tested` | The recorder action misses a step the page asks for: add it for the next filming. The owner decides whether the current clip stays. |
+| Claim not shown or not true | Check the page. Wrong claim → fix finding, note and narration. Right but not visible → fix the evidence. |
 
-Audio-fit flags don't change the verdict on their own (except `overlap` → `rerecord`, REVIEW §5): report them in `audio_fit`.
-
-## REVIEW §7. Output
-One JSON object per clip, in a JSON array of 5:
-
-```json
-{
- "clip": "LANGGRAPH-react-04-UseInterrupt",
- "expected_status": "❌",
- "verdict": "pass",
- "observed_status": "❌",
- "observations": [
-  {"t": 41.5, "segment": "demo", "text": "interrupt picker shows 'Tomorrow 2:00 PM'; demo uses the showcase graph (harness note in finding #7)"},
-  {"t": 88.0, "segment": "evidence", "text": "'Not supported on LangGraph (TypeScript)' drag-selected"}
- ],
- "on_screen_errors": ["exact quote of an error on screen (or in the .error.log Recorder verdict, marked as such), with t"],
- "notepad_text": "exact quote of the Notepad note (best effort)",
- "audio_fit": [{"at": "demo2", "flag": "overlap"}],
- "flags": ["injected overlay 126-140s"],
- "confidence": 0.8
-}
-```
-
-- `observations`: what you saw, each with a time in seconds and the segment, most important first.
-- Quote on-screen errors and Notepad text **exactly** (they are compared with the finding text).
-- `flags`: short strings from REVIEW §5; empty for a clean pass.
-- `confidence` 0–1. Below 0.6 when frames are unreadable, a segment has no frames, or you
-  inferred instead of saw. Say what would settle it.
-- Don't invent problems. Each claim needs a frame, an event, or a checks field behind it.
-
-## REVIEW §9. Acting on the verdicts
-The reviewers stay read-only; the agent that dispatched them must act on **every** verdict before upload (WORKFLOW A7-8, B5):
-
-| Verdict | Action |
-|---|---|
-| `pass` | Upload. |
-| any non-`pass` the verifier rejects (REVIEW §11) | No change: treat the clip as `pass` on the verifier's reading and list the rejection in the summary. |
-| `rerecord` (verifier confirmed) | Fix the cause (recorder action, harness, server), refilm (CI `-f pages=<ids>`, or one local take for a page that keeps failing in CI), review the new take. |
-| `new_failure` (verifier confirmed) | One-page CI retake: `gh workflow run daily.yml -f pages=<id>`. The ✅ page goes ❌/⚠️ only when the retake fails the same way again (its packet reviewed and verified like any clip). Retake works → stays ✅, the first take was a bad take: say so. |
-| `finding_resolved` / `finding_changed` / `status_mismatch` (verifier confirmed) | Probe the page (runs per QA-RULES §8a) or a one-page CI retake. Confirmed again → update status, `FINDINGS.md`, evidence, Notepad note, narration (+ audio), then edit the clip if it stays natural, else refilm (WORKFLOW A8); review again. Not confirmed → no change, say so. |
-| audio-fit flag | Shorten the line, regenerate it locally, re-mix. |
-
-At most 3 refilm rounds per page. Then tell the owner: every status, finding or narration change (old → new, why), and what is still bad.
-
-## REVIEW §10. Packet review (logs first, then key frames)
-Supersedes the inputs of REVIEW §2 and the output of REVIEW §7 when packets are used (every retest day, and the ✅ clips of a new repo).
-
-1. **Supervisor:** `python 2-shared/qa-kit/review/day.py 3-output/<date>` takes the packets CI built (`--rebuild` to build them here: needed when the repo or a clip changed after the run): per clip contact sheets (`<clip>.sheet.jpg` + `<clip>.sheet-2.jpg`, ≤ 12 labelled tiles at the take's key moments, 6 per image so they stay sharp) and a card (`<clip>.card.md`, ≤ 60 lines: demo route opened, config file, expected status, finding, Notepad note, narration, checkpoints, Expected UI, UI timeline, errors, Recorder verdict, free-check flags), rewrites `review/verdicts/auto-pass.jsonl` empty (no auto-pass, REVIEW §11) and writes `review/packets/batches.json` (newest take of every clip, 5 per batch, each with its dig-in paths: events, timeline, recorder keyframes, video, error log, config). The supervisor hands each Haiku agent one batch and [qa-kit/review/HAIKU-BRIEF.md](../../qa-kit/review/HAIKU-BRIEF.md); it never reads packets itself.
-2. **Logs first:** checkpoints, Expected UI and the UI timeline give the first verdict. A UI timeline line is evidence that the element was in the page, with or without a tile. The agent's own words are never evidence of an effect.
-3. **Then key frames** confirm it against the screen (`saw`: what log and frames show, quoting the on-screen element). If log and frames disagree, or the deciding point is unclear, the **same agent digs in**: the clip's full events log, the page's block in the repo's `autorecorder/config`, the recorder keyframes, and up to **6 extra frames** (`dug_in: true`). Harness wiring on screen (HARNESS / `CHANGED:` additions) and the route variant opened (card header) are read from the config, never judged as the doc's feature.
-3a. **✅ page:** `new_failure` only when log **and** frames both show the promised effect missing. In the log but in no frame (off-screen, zero size) → `pass` with a `rendered, off-screen` note. In a frame but not in the log → `pass`. One take is never proof of a status change (REVIEW §9, §11).
-4. **Treat every card flag:** `[defect]` (claim-contradicted, audio, evidence-not-selected, added-code, checks issues) → `rerecord` unless the log or frames clearly disprove it; `[attention]` (claim-not-in-take, reply-only, no-effect-checkpoint, red runs, stale-link, dropped narration lines) → check the UI timeline and the tiles and say what was found. `claim-not-in-take` is `[attention]` unless a checkpoint or the UI timeline contradicts the claim (`claim-contradicted`, `[defect]`). The added-code flag only counts `ADDED:` lines and `addedText`.
-4a. **Key-moment sheet:** the sheet (≤ 12 tiles) is built from the take's key moments: expected-UI checkpoints (`ui:<name> seen / MISSING`), errors, the first UI change after each prompt or click, each click (before / after), reply finished, demo end, plus one tile each for doc, evidence, ide (an `added` block first) and Notepad. Each tile label says what happened (`1:31 ui: buttons Approve, Reject`, `1:33 click Approve`). The card adds **UI timeline** (≤ 10 lines: t, kind, text) and **Expected UI** (seen / missing with t). Use them before asking for extra frames. A take with no step / ui / click events in the demo (e.g. a React Native take whose page action logs none) gets fixed demo tiles instead (start, after the prompt, result, end).
-5. REVIEW §4 still applies (never flag the failure terminal, overlays, CopilotKit error cards, callouts, drag-selection); threads 401/403 → `rerecord` (QA-RULES §9a); verdicts as REVIEW §6.
-6. **Output:** one compact JSON line per clip: `{"clip","saw","verdict","observed_status","evidence" (log line, tile label, frame time or events lines),"confidence","flags","dug_in"}`.
-
-## REVIEW §11. Every clip reviewed, second-agent verify
-1. **No auto-pass:** every clip is reviewed, clean ✅ clips too (owner, 2026-12-07). `packet.py` still computes `auto_pass` (✅, every checkpoint and Expected UI item ok, recorder pass, no flag, no demo error, no glitch, page and doc unchanged); `day.py` only uses it to tell the reviewer the clip is clean ("confirm the promised effect in the frames"). `review/verdicts/auto-pass.jsonl` is rewritten empty.
-2. **Verify:** every non-`pass` first verdict (`new_failure`, `finding_changed`, `finding_resolved`, `status_mismatch`, `rerecord`) goes to a second, independent verifier agent: `python 2-shared/qa-kit/review/verify.py 3-output/<date>` writes `review/packets/verify-batches.json` (3 clips per agent, each with the card, sheets, first verdict, run dir, events, keyframes, video and config path). The verifier follows [qa-kit/review/VERIFY-BRIEF.md](../../qa-kit/review/VERIFY-BRIEF.md): full events, config, as many extra frames as it needs; it writes `{"clip","first_verdict","confirmed","reason","evidence"}` per clip to `review/verify/<batch>.jsonl`. When a clip has several verdict lines, the newest verdict file wins.
-3. **Status change:** a ✅ page goes ❌/⚠️ only after the verifier confirms **and** a one-page CI retake (`gh workflow run daily.yml -f pages=<id>`) fails again (REVIEW §9). A rejected verdict changes nothing.
+Filming needs the owner's OK first. At most 3 refilm rounds per page. Then tell the owner every change (old → new, why) and what is still bad.

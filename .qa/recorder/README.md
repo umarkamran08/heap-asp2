@@ -53,7 +53,7 @@ consoleErrors, failedRequests, error}`. Repo actions that leave the demo (`showD
 keyframes, `durationS`, page), `<clip>.events.jsonl` (actions, console, page errors, failed
 requests, navigation, marks, checkpoints) and `<clip>.frames/NNN-<label>.jpg`. Logging only: it
 never changes what the doc code does or puts anything on screen. Details: [SCHEMA.md](SCHEMA.md).
-These files are what `qa-kit/checks/` and the Haiku review ([instructions/REVIEW.md](../../instructions/REVIEW.md)) read.
+These files are what `qa-kit/checks/` and the Sonnet review ([instructions/REVIEW.md](../../instructions/REVIEW.md)) read.
 
 ## The end-of-clip terminal on failed takes (intentional)
 

@@ -1,28 +1,18 @@
-# qa-kit/review: review packets (owner, 2026-11-24)
+# qa-kit/review
 
-The CI report job already builds each run's packets with `ci_build.py` (artifact `run-<date>-review`, unpacked as `<run>/review/packets/`: sheets, cards, `index.json`, and a one-run `batches.json` with paths relative to the run folder). `day.py` uses them as they are and writes the day's `batches.json` with local paths; `--rebuild` (also `--at-run-commit`, `--post-upload`) builds them locally, needed when the assignment, narration or a clip changed after the run.
+The review every clip needs before upload: rules, steps and commands in [packs/review.md](../../rules/packs/review.md) (REVIEW §1, §2).
 
-One command turns a day's CI runs into per-clip packets (sheet + card + dig-in paths), batches every clip (clean ✅ ones too) for a Haiku reviewer; a second command lists every non-pass verdict for an independent verifier. Stdlib Python + ffmpeg/ffprobe, no LLM, CI-safe. Briefs: [HAIKU-BRIEF.md](HAIKU-BRIEF.md) (first review: logs first, then key frames, dig in when they disagree), [VERIFY-BRIEF.md](VERIFY-BRIEF.md) (second agent). Rules: [packs/review.md](../../rules/packs/review.md) REVIEW §10, §11.
+| File | Job |
+|---|---|
+| `sheets.py`, `SHEET-BRIEF.md` | answer sheets per doc page, saved in `2-shared/sheets/` |
+| `hear.py` | what the voice really says (faster-whisper, local) |
+| `cases.py`, `CASE-BRIEF.md` | key frames and strips from the finished file; the reviewer's brief |
+| `results.py` | answers → `3-output/<date>/review/results.jsonl` |
+| `../report/gate.py` | blocks an upload or link without an `ok` |
+| `packet.py`, `ci_build.py`, `day.py` | log packets, built by CI. Extra help to look into a flagged clip; they decide nothing |
+| `consistency.py` | same doc page, different status across frameworks |
 
-```sh
-# all downloaded runs of a day -> <review>/packets/<repo>/r<id>/, <review>/verdicts/auto-pass.jsonl, <review>/packets/batches.json
-# (<review> = --out, default <day>/review; newest take per clip; every clip, 5 per batch)
-python 2-shared/qa-kit/review/day.py 3-output/<date> [--repos heap-ntg1,...] [--at-run-commit] [--post-upload] [--rebuild] [--out <dir>]
-# after the first review: every non-pass verdict in <review>/verdicts/*.jsonl -> <review>/packets/verify-batches.json (3 per batch)
-python 2-shared/qa-kit/review/verify.py 3-output/<date> [--review <dir>] [--batch 3]
-# one run
-python 2-shared/qa-kit/review/packet.py <run-dir> --assignment <repo>/assignment.json --out <dir> [--clips a,b] [--post-upload]
-# same doc page, different status across frameworks
-python 2-shared/qa-kit/review/consistency.py 1-frameworks/*/*/assignment.json
-```
-
-## Clean ✅ label (no auto-pass, REVIEW §11)
-
-`packet.py` sets `auto_pass` in `index.json` only when **all** hold, and otherwise lists the reasons in `review_why`: status ✅; every checkpoint ok; recorder verdict pass (no `failure` mark, no `.error.log`, the record.log section says `Demo execution completed` with no `❌ [` line); at least one `ui:` Expected UI checkpoint and every one seen (reply-only pages are always reviewed); no card flag (defect or attention); no demo error or `run-error`; no `step-missing`; `checks.json` present, `ok`, no `issues` (frozen / black / cut short); sheet built; the page has an `added` date before the run day; the run's `drift/drift.json` has the page's `docPath` as `same` and not in `newPages`. Anything unknown (no checks, no drift, no record.log section) blocks. Since 2026-12-07 (owner) `day.py` reviews every clip: an `auto_pass` clip goes into `batches.json` like the rest, with `review_why` "clean ✅ … confirm the promised effect in the frames". `<review>/verdicts/auto-pass.jsonl` is rewritten empty; `verify.py` skips that file.
-
-Batch entries (`batches.json`, `verify-batches.json`) carry the dig-in paths: `run_dir`, `video`, `events`, `timeline`, `frames` (recorder keyframes), `error_log`, `demo_url`, `config` (the `autorecorder/config` file that defines the page), `repo_dir`. The card header says which route the demo opened and which config file defines the page. `verify.py` keeps, per clip, the verdict line from the newest verdict file (mtime); a line that doesn't parse is recovered by regex and always sent to verify.
-
-`--at-run-commit` reads the repo (assignment, FINDINGS, config, actions, narration, frontend) as of the run's commit (`gh run view` headSha + `git archive`): use it for runs older than the repo's last edits. Without it the current repo is used (normal day: review before editing).
+The rest of this page describes the log packets.
 
 ## Per clip
 

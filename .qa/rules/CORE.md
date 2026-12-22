@@ -40,6 +40,7 @@ Missing steps, undefined identifiers, unstated prerequisites, wrong-framework co
 | ❌ | The page's main feature does not work as documented. |
 
 - When the main feature visibly does not work (e.g. the agent says it rendered a card and no card appears), the page is ❌, never ⚠️.
+- **✅ needs the promised result on screen.** Before setting or recommending ✅, open the clip's end frame and compare it with what the page promises. A card, reply or list that appears without the promised data (raw HTML, empty values, the agent saying it couldn't get it) is ❌. A note, a checkpoint or "a card appeared" is never proof on its own.
 - Doubt is settled by another run, not by a default status (runs: QA-RULES §8a).
 
 ## QA-RULES §8a. Report as little as possible: 4 levels
@@ -91,6 +92,7 @@ Each Vue repo runs its own backend; none depends on a React repo's servers at ru
 
 ## WORKFLOW repos. One GitHub repo per framework, improvements ported by hand
 - Each harness is one public repo named `heap-<code><digit>`: a deliberately vague, software-sounding name so it isn't obviously CopilotKit. Code = framework (`repoCodes` in `registry.json`; new framework → a new 3-letter code), digit = UI (1 React, 2 Vue, 3 Angular, 4 React Native). It holds the whole project: harness, `.github/workflows` CI/CD, narration, recorder, `.qa/`, review tooling. Agents commit and push here.
+- **GitHub login (owner 2026-12-22):** the `heap-*` repos use `umarkamran08`, set in each repo's own git config (commit name, private email, login). Prefix every `gh` command, and every tool that calls it (`fetch_run.py`, `day.py`), with `GH_TOKEN=$(gh auth token --user umarkamran08)`. Never print the token, run `gh auth switch`, push to the old private mirrors, or add another account as a collaborator (it shows in that account's public activity). Never name the owner's other GitHub account in these rules or in a harness repo: they are public.
 - The shared pipeline repo (`C:\Users\QS\Desktop\CopilotkitPeer`, GitHub `Copilotkit-Automation-Pipeline`) is a separate workspace the employees use: its own registry, qa-kit and harnesses, CI for working clips only (no voice, Notepad, error terminal, event logs, review or report). Nothing here writes to it. Never edit or push it from this workspace.
 - Porting an improvement there, when the owner wants to: [flows/port.md](flows/port.md) (WORKFLOW port).
 

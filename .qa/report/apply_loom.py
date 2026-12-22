@@ -10,6 +10,7 @@ import argparse, datetime, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import load, save, validate
+from gate import clip_ok
 
 URL = re.compile(r'^https://www\.loom\.com/share/[0-9a-f]{32}$')
 
@@ -29,6 +30,8 @@ def main():
     bad = [k for k, v in m.items() if not URL.match(v)]
     for k in bad:
         print('  skip (not a loom share URL):', k, m.pop(k))
+    for k in [k for k in m if not clip_ok(k)]:
+        print('  REFUSED (no ok review, gate.py):', k, m.pop(k))
     used, changed = set(), 0
     for p in a['pages']:
         for l in p.get('links', []):

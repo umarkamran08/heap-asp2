@@ -49,16 +49,15 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | REPORT | REPORT §4. Clip links before upload | [packs/report.md](packs/report.md) |
 | REPORT | REPORT §5. Example rows | [packs/report.md](packs/report.md) |
 | REVIEW | (intro) | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §1. Where this sits | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §2. Inputs per clip | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §1. The flow | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §2. Commands | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §3. What a clip looks like | [packs/review.md](packs/review.md) |
 | REVIEW | REVIEW §4. Two rules that override first impressions | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §5. What to flag | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §6. Verdict per clip (first match wins) | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §7. Output | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §9. Acting on the verdicts | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §10. Packet review (logs first, then key frames) | [packs/review.md](packs/review.md) |
-| REVIEW | REVIEW §11. Every clip reviewed, second-agent verify | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §5. Cases | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §6. Answer sheets | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §7. Results | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §8. No review, no upload | [packs/review.md](packs/review.md) |
+| REVIEW | REVIEW §9. Acting on a rejected clip | [packs/review.md](packs/review.md) |
 | DRIFT | (intro) | [packs/drift.md](packs/drift.md) |
 | DRIFT | DRIFT §1. What CI does (plan job, before anything records) | [packs/drift.md](packs/drift.md) |
 | DRIFT | DRIFT §2. Daily: read the drift before the clips | [packs/drift.md](packs/drift.md) |
