@@ -353,8 +353,12 @@ export const EXPECT_UI_TEMPLATES = {
   iframe: [{ name: 'iframe-app', selector: 'iframe' }],
   /** Shared state: a state panel value changes outside the chat. */
   'shared-state': [{ name: 'state-change', changed: true }],
-  /** Reasoning: a reasoning block or toggle. */
-  reasoning: [{ name: 'reasoning', selector: '[data-testid*="reasoning" i], [class*="reasoning" i], [class*="thinking" i], details, summary', text: /reason|think|thought/i }],
+  /**
+   * Reasoning: a reasoning block or toggle. CopilotKit's own card (CopilotChatReasoningMessage) has no
+   * test id or class to go by: it is a plain `button[aria-expanded]` reading "Thinking…" / "Thought for …".
+   * A suggestion pill such as "Show reasoning" is a button without aria-expanded, so it never counts.
+   */
+  reasoning: [{ name: 'reasoning', selector: '[data-testid*="reasoning" i], [class*="reasoning" i], [class*="thinking" i], button[aria-expanded]:not([data-testid*="suggestion" i]), details, summary', text: /reason|think|thought/i }],
   /** Sub-agents: delegation entries. */
   'sub-agents': [{ name: 'delegation', text: /delegat|sub-?agent|handoff|hand(ed)? off|transfer/i }],
   /** Multimodal: an attachment preview. */

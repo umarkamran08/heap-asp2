@@ -257,3 +257,5 @@ a5450279e4612a16  cli/session.ts
 8717d6685e15d759  engine.ts
 f81a35c62b268ff0  overlays/browser-frame.ts
 7c1901615a91526d  overlays/look-b.ts
+# before the reasoning selector missed CopilotKit's own reasoning card (2026-12-22)
+af118989897733e6  ui-log.ts
