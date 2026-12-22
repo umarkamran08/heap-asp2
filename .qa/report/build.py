@@ -181,6 +181,22 @@ def group_row(label, cols):
     return row([td(f'<b>{esc(label)}</b>').replace('<td ', f'<td colspan="{len(cols)}" ', 1)])
 
 
+def extra_rows(a, p, child, cols, rc, center):
+    """`report.extraRows` (owner 2026-12-22): fixed rows right below page `after`, for a video that isn't a
+    page's own daily clip. Never filmed by CI; with --today-only the row shows only on its `filmed` day."""
+    out = []
+    for x in a['report'].get('extraRows') or []:
+        if x['after'] != p.get('id'):
+            continue
+        q = {'id': 'extra-row', 'label': x['label'], 'docPath': x.get('docPath') or p.get('docPath'), 'child': child,
+             'status': x['status'], 'notes': x.get('notes') or [],
+             'links': [{'text': None, 'clip': x['label'], 'loom': x['loom'], 'filmed': x.get('filmed')}]}
+        vals = [''] * len(cols)
+        vals[0], vals[rc] = label_cell(a, q), cell(a, q)
+        out.append(row(td(v, ';width:30%' if i == 0 else (center if i == rc else '')) for i, v in enumerate(vals)))
+    return out
+
+
 def sidebar_rows(a, pages, sb, cols, rc, center):
     """Rows in docs-sidebar order (doc-snapshot/sidebar-order.json from tools/sidebar_order.mjs):
     a bold group row for each section heading / folder when it is entered (not repeated when a
@@ -226,6 +242,7 @@ def sidebar_rows(a, pages, sb, cols, rc, center):
         vals = [''] * len(cols)
         vals[0], vals[rc] = label_cell(a, q), cell(a, q)
         out.append(row(td(v, ';width:30%' if i == 0 else (center if i == rc else '')) for i, v in enumerate(vals)))
+        out += extra_rows(a, p, q['child'], cols, rc, center)
     return out
 
 
@@ -372,6 +389,8 @@ def main():
         else:
             warnings.append(f'{p}: no doc-snapshot/sidebar-order.json or sidebar.json next to it, rows keep assignment order')
     errs = [e for p, a in zip(args.assignments, assignments) for e in validate(a, p)]
+    errs += [f"{p}: report.extraRows: no page \"{x['after']}\"" for p, a in zip(args.assignments, assignments)
+             for x in a['report'].get('extraRows') or [] if x['after'] not in {q['id'] for q in a['pages']}]
     if errs:
         sys.exit('invalid assignment:\n  ' + '\n  '.join(errs))
     doc = build(assignments)

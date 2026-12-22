@@ -26,6 +26,22 @@
     "resultColumn": {"type": "integer", "minimum": 1},
     "linkSuffix": {"type": "string", "description": "default link text suffix when a link has no text (✅ rows): '<label> - <suffix>'"},
     "clipsToUpload": {"type": "boolean"},
+    "extraRows": {
+     "type": "array",
+     "description": "fixed rows below a page's row for a video that is not a page's own daily clip (owner 2026-12-22); never filmed by CI",
+     "items": {
+      "type": "object", "required": ["after", "label", "status", "loom"], "additionalProperties": false,
+      "properties": {
+       "after": {"type": "string", "description": "id of the page the row goes below"},
+       "label": {"type": "string"},
+       "docPath": {"type": "string", "description": "default: the docPath of the page in after"},
+       "status": {"enum": ["✅", "⚠️", "❌"]},
+       "loom": {"type": "string", "pattern": "^https://www\\.loom\\.com/share/[0-9a-f]{32}$"},
+       "filmed": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+       "notes": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    },
     "teamRows": {
      "type": "array",
      "description": "the team doc's own table, row for row (owner 2026-12-21): build.py prints exactly these rows in one table, Quickstart included",
