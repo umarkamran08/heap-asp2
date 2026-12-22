@@ -33,14 +33,14 @@ Stack: @copilotkit/vue 1.93.1, @copilotkit/runtime 1.93.1, @ag-ui/client 1.0.6, 
 ### [Agent Read-Only Context](https://docs.copilotkit.ai/vue/agent-spec/shared-state/agent-readonly)
 
 **#5 `useAgentContext` values never reach the Agent Spec agent (already reported by the team on the React and React Native pages, ❌).**
-- **Doc:** "The agent sees them on every turn through the runtime's context injection" / "The Built-in Agent adds each entry to its system prompt. A Python LangGraph agent adds the entries through CopilotKitMiddleware." Nothing for Agent Spec.
+- **Doc:** "The agent sees them on every turn through the runtime's context injection" / "The Built-in Agent adds each entry to its system prompt. A Python LangChain agent adds the entries through `CopilotKitMiddleware`." Nothing for Agent Spec.
 - **Result (expected):** asked "Which workspace am I in right now?", the agent does not know "northstar". The adapter forwards no `RunAgentInput.context`.
 
 ### [Governed Action Approval UI](https://docs.copilotkit.ai/vue/agent-spec/human-in-the-loop/governed-actions)
 
-**#8 No Agent Spec agent for the approval, and neither approval path works on Agent Spec as shown (already reported by the team on the React and React Native pages, ❌).**
+**#8 No Agent Spec agent code for the approval; the inline path needs an interrupt, which Agent Spec doesn't have (already reported by the team on the React and React Native pages, ❌).**
 - **Doc:** "Ask the agent to send an email. The approval card shows the action, its reference, and its arguments." The inline path needs an interrupt ("If your runtime can pause an agent run, model the approval as an interrupt"); the HITL Overview says Agent Spec agents have no interrupts. The tool-call path registers `approve_governed_action` with `useHumanInTheLoop`, which an Agent Spec agent only sees as a `ClientTool` in its config; the page shows no agent at all.
-- **Result (expected):** no approval card shows; the agent replies in text.
+- **Result:** the approval can't be set up on Agent Spec from this page. Doc-only clip: neither path was run, so no demo result is claimed.
 
 ### [WebMCP](https://docs.copilotkit.ai/vue/agent-spec/webmcp)
 

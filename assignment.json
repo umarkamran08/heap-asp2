@@ -770,7 +770,7 @@
     8
    ],
    "notes": [
-    "Issue: no Agent Spec agent for the approval; no approval card shows."
+    "Issue: the approval is shown as an interrupt; no Agent Spec agent code is given."
    ],
    "block": null,
    "links": [
@@ -798,13 +798,14 @@
      },
      {
       "text": "If your runtime can pause an agent run, model the approval as an interrupt.",
-      "caption": "No Agent Spec agent for the approval on the page",
+      "caption": "Agent Spec has no interrupts, and the page gives no Agent Spec agent code",
       "select": "If your runtime can pause an agent run, model the approval as an interrupt."
      }
     ],
     "note": [
-     "page says the approval card shows when u ask the agent to send an email",
-     "page shows no agent spec agent for it and agent spec has no interrupts"
+     "page says to model the approval as an interrupt",
+     "agent spec has no interrupts",
+     "no agent spec agent code is given for it"
     ]
    }
   },

@@ -13,11 +13,11 @@
   },
   {
    "at": "evidence#2",
-   "text": "And it says to model that approval as an interrupt. But, uh, Agent Spec agents can't pause a run like that, so the approval card would never render."
+   "text": "And it says to model that approval as an interrupt. But, uh, Agent Spec agents don't have interrupts, and there's no Agent Spec agent code for it on this page."
   },
   {
    "at": "+",
-   "text": "So please say that this way isn't supported. Thank you."
+   "text": "So please add the Agent Spec code, or say that this way isn't supported. Thank you."
   }
  ]
 }
