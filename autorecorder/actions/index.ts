@@ -9,6 +9,7 @@ import { type Page } from 'playwright';
 import { waitForPageReady } from '../core/page-ready';
 import { FINDING_NOTES, runVueQuickstartAction, writeFindingNote } from './quickstart.actions';
 import { ACTIONS_CHAT } from './chat.actions';
+import { runHeadlessThreadsAction, runThreadsDrawerAction } from './threads.actions';
 import { ACTIONS_GENUI } from './genui.actions';
 import { ACTIONS_INTERACT } from './interact.actions';
 
@@ -16,6 +17,8 @@ import { ACTIONS_INTERACT } from './interact.actions';
 export const ACTION_MAP: Record<string, PageActionHandler> = {
   quickstart: runVueQuickstartAction,
   ...ACTIONS_CHAT,
+  'threads-drawer': runThreadsDrawerAction,
+  'headless-threads': runHeadlessThreadsAction,
   ...ACTIONS_GENUI,
   ...ACTIONS_INTERACT,
 };
