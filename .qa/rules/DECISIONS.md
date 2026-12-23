@@ -123,6 +123,11 @@ Append-only log of when the owner decided what. The rule files state current beh
 | 2026-12-22 | AUTORECORDER §2b | Render agent state (OpenAI Agents React, LangGraph Python RN, DeepAgents RN) is ❌ level 1 with a docs-only clip and no confirming runs: the page has no agent tool that adds a task. |
 | 2026-12-22 | QA-RULES §8a | Components as Tools (LangGraph Python RN) stays ✅: the bars show once the question holds the numbers; a Note says so. |
 | 2026-12-22 | AUTORECORDER §2b | A failure prompt must hold all the data and ask for something plain text can't imitate (a form or a card with a button; not a table, dashboard or chart). |
+| 2026-12-23 | Governed Actions clips on Antigravity React and OpenAI Agents React | The clip clicks Reject (replaces "clicks Approve" of 2026-12-22). | Reject is the check the page itself gives. |
+| 2026-12-23 | Flow A9, Flow B5, `briefs/README.md` | Loom upload agents run on Sonnet 5.6 at low effort (`model: sonnet`, `effort: low`), no longer Haiku high. | Owner request. |
+| 2026-12-23 | `assignment.json` notes of 16 ✅ pages | Headless UI, Agent Read-Only Context, Headless Threads (Angular), Antigravity Vue Shared State and OpenAI Agents React State and actions / Theming carry a `Note:` about the piece the reader has to add. | The demos show a piece we added, so the row says so. |
+| 2026-12-23 | Antigravity React Surfaces, recorder prompt | The question ends with "Don't read any files." | The agent printed our recorder files in the chat, so the clip could not go out. |
+| 2026-12-23 | Finished voice-over clips | When the picture is right and only the voice is wrong, new lines go over the same picture (new audio, `narrate.py mix`, video stream copied); no new recording. The changed clip is reviewed again before upload. | Agent Spec React Native Tool Call Rendering and Multimodal Attachments; saves a paid run. |
 
 ## Dropped from the rule text when the rules were split (V2)
 
