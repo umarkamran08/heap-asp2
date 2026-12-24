@@ -1626,7 +1626,7 @@ export class RecordingEngine {
     let stillFails: boolean | null = null;
     let detail = '';
     if (docShaped) {
-      const ev = config.findingEvidence ?? all.FINDING_EVIDENCE[config.id] ?? [];
+      const ev: DocEvidenceItem[] = config.findingEvidence ?? all.FINDING_EVIDENCE[config.id] ?? [];
       if (!ev.length) detail = 'no evidence text to look up';
       else {
         // Its own short-lived browser: the shared one must keep openStage's launch flags for the takes.
@@ -1634,13 +1634,16 @@ export class RecordingEngine {
         const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
         const page = await context.newPage();
         try {
-          await page.goto(config.docUrl, { waitUntil: 'domcontentloaded', timeout: timeoutsFor(config).docNavMs });
-          await page.waitForSelector(SELECTORS.docContentReady, { state: 'visible', timeout: 8000 }).catch(() => {});
-          await waitForDocSettled(page, 6000);
           const flat = (t: string): string => t.replace(/\s+/g, ' ').trim();
-          // textContent, not innerText: evidence behind a closed tab or callout is in the DOM but hidden.
-          const body = flat((await page.evaluate(() => document.body.textContent ?? '').catch(() => '')) as string);
-          const missing = ev.filter((e) => !body.includes(flat(e.text)));
+          const missing: DocEvidenceItem[] = [];
+          for (const url of new Set(ev.map((e) => e.page ?? config.docUrl))) {
+            await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutsFor(config).docNavMs });
+            await page.waitForSelector(SELECTORS.docContentReady, { state: 'visible', timeout: 8000 }).catch(() => {});
+            await waitForDocSettled(page, 6000);
+            // textContent, not innerText: evidence behind a closed tab or callout is in the DOM but hidden.
+            const body = flat((await page.evaluate(() => document.body.textContent ?? '').catch(() => '')) as string);
+            missing.push(...ev.filter((e) => (e.page ?? config.docUrl) === url && !body.includes(flat(e.text))));
+          }
           stillFails = missing.length === 0;
           detail = missing.length
             ? `evidence gone from the live doc: ${missing.map((e) => `"${e.text.slice(0, 80)}"`).join(', ')}`

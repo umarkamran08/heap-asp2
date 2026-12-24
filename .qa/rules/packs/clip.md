@@ -125,7 +125,8 @@ Details: `qa-kit/recorder/README.md`, *Look B*.
 ### Docs-only videos (look B)
 Clear to a software engineer in one watch. One problem per video; length and number of highlights as needed.
 - **Order:** what should happen → what's missing → what you'd see. Normal technical terms are fine (interrupt, middleware, runtime, agent state); no need to simplify.
-- **Proof:** mismatch → highlight both differing words; no code after an instruction → highlight it, rest the mouse on the gap; undefined name → highlight, quick-scroll 2–4 s (only scroll case); missing dependency → highlight the promise, then the code; wrong framework/platform/agent → one highlight.
+- **Proof:** mismatch → highlight both differing words; no code after an instruction → highlight it, rest the mouse on the gap; something missing (an undefined name, an agent, a tool, a step) → highlight where it is needed, quick-scroll 2–4 s while the voice says it isn't on the page (`quickScroll`, only scroll case); missing dependency → highlight the promise, then the code; wrong framework/platform/agent → one highlight; the claim is about another docs page → open that page and select the sentence or line there (`page`), then go back when a later line needs the first page; the click on the link is plainly visible (sidebar link when in view, else the article link; a slow move, the hand pointer, a short rest).
+- **Ending:** the picture never stays still under the closing line: the hand goes to where the fix belongs, or back to the first highlight (`endAt`).
 - **True:** say "on this page"; claim only what's shown or tested; never request unsupported code.
 - **Human:** same shape, varied wording, one "uh"/"umm", short ask.
 - **Full finding clips use the same order and proof rules in their docs part** (~20-25 s, owner 2026-12-21): the promise, then what is there instead or missing. The demo then shows what you'd see.

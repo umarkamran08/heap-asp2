@@ -1,0 +1,11 @@
+{
+ "text": "But, uh, the Shared State page has a warning. Agent Spec has no shared state sync, so these patterns aren't available for it.",
+ "model": "s2.1-pro-free",
+ "refSha256": "2c9d0ecf4608feacc07c88e869cd4dec601481306a939b7be92fc1bff521a727",
+ "duration": 9.554,
+ "file": "2b9d7bec79fe8cdc43db72203d07c079.mp3",
+ "clip": "AGENTSPEC-vue-11-SharedStateRendering",
+ "at": "evidence#2",
+ "speed": 0.9,
+ "speedVia": "fish"
+}

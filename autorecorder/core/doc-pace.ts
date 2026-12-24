@@ -1,6 +1,6 @@
 import { type Page } from 'playwright';
 import { frameInset, isLookB } from './look';
-import { getGlobalCursorPos, humanGlide, sleep } from './overlays/cursor';
+import { getGlobalCursorPos, glideDurationMs, humanGlide, sleep } from './overlays/cursor';
 import { rand } from './overlays/human';
 
 /**
@@ -18,6 +18,11 @@ export const DOC_PACE = {
   sideRestMs: [160, 380],
   /** The hesitation on the right link before the click. */
   linkHoverMs: [220, 480],
+  /** Evidence on another page: one slow move to the link (whatever the distance), and the rest on it before the click. */
+  pageLinkGlideMs: [900, 1200],
+  pageLinkRestMs: [500, 750],
+  /** ... the hand leaves this long before the line ends, so the page opens just after it. */
+  pageLinkLeaveMs: 1700,
   /** A clicked link that has not opened its page by now: the page is loaded by URL, so the wait never shows. */
   linkOpenMs: 2500,
   /** The beat on a new page's title. */
@@ -79,6 +84,13 @@ export const pick = ([lo, hi]: readonly [number, number] | readonly number[]): n
 /** A slow, looking-around move. */
 export async function lookGlide(page: Page, x: number, y: number): Promise<void> {
   await humanGlide(page, x, y, undefined, { deadline: Date.now() + 2500, slow: pick(pace().slow) });
+}
+
+/** Evidence on another page: the slow, direct move to the link that opens it. */
+export async function linkGlide(page: Page, x: number, y: number): Promise<void> {
+  const from = getGlobalCursorPos();
+  const usual = glideDurationMs(Math.hypot(x - from.x, y - from.y), () => 0.5) * (isLookB() ? 0.7 : 1);
+  await humanGlide(page, x, y, undefined, { deadline: Date.now() + 2500, slow: pick(DOC_PACE.pageLinkGlideMs) / usual });
 }
 
 /** Sidebar: one or two entries near the right one, each a little closer, before it is clicked. */

@@ -259,3 +259,9 @@ f81a35c62b268ff0  overlays/browser-frame.ts
 7c1901615a91526d  overlays/look-b.ts
 # before the reasoning selector missed CopilotKit's own reasoning card (2026-12-22)
 af118989897733e6  ui-log.ts
+# before the hand pointer over links and the slower move to another evidence page (2026-12-24)
+0983d2f26eff146c  overlays/cursor.ts
+48085f1623df127c  doc-pace.ts
+7a96e8b64bd09e46  also-pages.ts
+b1f48e7d7fe4c5e0  doc-evidence.ts
+f5e5c1bfc79a04fe  evidence-page.ts

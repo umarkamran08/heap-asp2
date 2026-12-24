@@ -188,9 +188,13 @@ def extra_rows(a, p, child, cols, rc, center):
     for x in a['report'].get('extraRows') or []:
         if x['after'] != p.get('id'):
             continue
+        # loom: a URL; "main" = page `after`'s own current video; left out = a row with no video.
+        loom = x.get('loom')
+        links = (p.get('links') or [])[:1] if loom == 'main' else \
+            [{'text': None, 'clip': x['label'], 'loom': loom, 'filmed': x.get('filmed')}] if loom else []
         q = {'id': 'extra-row', 'label': x['label'], 'docPath': x.get('docPath') or p.get('docPath'), 'child': child,
              'status': x['status'], 'notes': x.get('notes') or [],
-             'links': [{'text': None, 'clip': x['label'], 'loom': x['loom'], 'filmed': x.get('filmed')}]}
+             'links': links}
         vals = [''] * len(cols)
         vals[0], vals[rc] = label_cell(a, q), cell(a, q)
         out.append(row(td(v, ';width:30%' if i == 0 else (center if i == rc else '')) for i, v in enumerate(vals)))
@@ -253,6 +257,8 @@ def guides_table(a):
     center = ';text-align:center' if status else ''
     out = [f'<table style="{TABLE}">', row(td(f'<b>{esc(c)}</b>', center if status else '') for c in cols)]
     pages = [p for p in a['pages'] if p.get('kind', 'guide') == 'guide' and visible(p)]
+    if r.get('oneTable'):  # owner 2026-12-24: the quickstart rows open the guides table
+        out += quickstart_rows(a, center)
 
     sb = SIDEBARS.get(id(a))
     if sb:  # owner 2026-11-23: rows follow the live docs sidebar order (doc-snapshot/sidebar-order.json)
@@ -318,6 +324,11 @@ def team_layout_table(a):
     return out
 
 
+def quickstart_rows(a, center):
+    return [row([td(label_cell(a, p), ';width:30%'), td(cell(a, p), center)])
+            for p in a['pages'] if p.get('kind') == 'quickstart' and visible(p)]
+
+
 def quickstart_table(assignments):
     r0 = assignments[0]['report']
     status = r0['style'] == 'status'
@@ -326,9 +337,7 @@ def quickstart_table(assignments):
     if r0.get('quickstartHeader'):
         out.append(row(td(f'<b>{esc(c)}</b>', ';text-align:center') for c in r0['quickstartHeader']))
     for a in assignments:
-        for p in a['pages']:
-            if p.get('kind') == 'quickstart' and visible(p):
-                out.append(row([td(label_cell(a, p), ';width:30%'), td(cell(a, p), center)]))
+        out += quickstart_rows(a, center)
     out.append('</table>')
     return out
 
@@ -341,8 +350,9 @@ def build(assignments):
                 warnings.append(f"{a['repo']}: report.{k} differs from the first assignment; using the first")
     h = ['<!doctype html>', f'<html><head><meta charset="utf-8"><title>{esc(r0["title"])}</title></head>',
          '<body style="font-family:Arial,sans-serif;font-size:11pt;max-width:1100px;margin:16px auto;padding:0 16px">',
-         f'<h1>{esc(r0["h1"])}</h1>']
-    qs = [a for a in assignments if not a['report'].get('teamRows')]  # a team layout holds its own Quickstart row
+         *([] if all(a['report'].get('oneTable') for a in assignments) else [f'<h1>{esc(r0["h1"])}</h1>'])]
+    # a team layout and a oneTable report hold their own Quickstart row
+    qs = [a for a in assignments if not (a['report'].get('teamRows') or a['report'].get('oneTable'))]
     if qs:
         h.append(f'<h2>{esc(r0.get("quickstartHeading", "Quickstarts"))}</h2>')
         h += quickstart_table(qs)

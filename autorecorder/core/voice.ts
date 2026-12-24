@@ -190,6 +190,17 @@ export function voiceHoldMs(label: string, ownLineOnly = false): number {
   return Math.max(0, Math.round((end + SAFETY - timelineNow()) * 1000));
 }
 
+/** Milliseconds until the last `+` line of the latest `label` mark starts (evidence `endAt`); null when it has none. */
+export function voiceLastPlusMs(label: string): number | null {
+  if (!plan || !enabled || !timelineNow()) return null;
+  const n = timelineMarks().filter((m) => m.label === label).length;
+  const i = plan.segs.findIndex((s) => s.at === `${label}#${n}` || (n === 1 && s.at === label));
+  if (i < 0 || plan.segs[i + 1]?.at !== '+') return null;
+  let k = i + 1;
+  while (plan.segs[k + 1]?.at === '+') k++;
+  return Math.max(0, voiceHoldMs(label) - Math.round((plan.durs[k] + SAFETY) * 1000));
+}
+
 /**
  * Milliseconds left until the line at `key` (with its `+` lines) has ended, on the same clock as
  * voiceGate (the head the recorder trims counts, which voiceHoldMs ignores); 0 when there is none.

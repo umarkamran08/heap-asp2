@@ -40,13 +40,39 @@ export function restCursorSomewhere(): void {
   setGlobalCursorPos(Math.round(between(640, 1280)), Math.round(between(360, 720)));
 }
 
-async function paintCursor(page: Page, x: number, y: number): Promise<void> {
+/**
+ * The link pointer: a hand with a raised index finger, its tip on the arrow's hotspot (4,2). Look B draws both
+ * cursors at 85%.
+ */
+const handSvg = (scale: number): string =>
+  `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="overflow:visible;filter:drop-shadow(0 1px 0.8px rgba(0,0,0,0.2));"><g transform="translate(4 2) scale(${scale}) translate(-6.6 -1.4)" stroke="#1f1f1f" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3 C5 0.9 8.2 0.9 8.2 3 L8.2 8.6 C8.6 7.4 11.1 7.5 11.1 9.2 C11.6 8.2 14 8.4 14 10.1 C14.5 9.3 16.8 9.5 16.8 11.4 L16.8 15.4 C16.8 17.4 15.4 18.5 15.4 20.2 L15.4 21.6 L7 21.6 L7 20.2 C6.4 18.4 3.2 16.2 1.5 12.9 C0.7 11.2 2.6 10.2 3.8 11.5 L5 12.9 Z" fill="#ffffff"/><path d="M8.2 8.6 V12.2 M11.1 9.2 V12.4 M14 10.1 V12.6"/></g></svg>`;
+
+let linkPointer = false;
+
+/**
+ * While on, the drawn cursor is the hand over anything the page gives a pointer cursor (links), the arrow off it.
+ * On for doc evidence that changes page (core/evidence-page.ts). Turned off, a hand still on screen goes back
+ * to the arrow with the next move.
+ */
+export function setLinkPointer(on: boolean): void {
+  linkPointer = on;
+}
+
+/** Page code: picks the drawn cursor `c` for the point (x, y). */
+function pointerShapeJs(x: number, y: number, drag: boolean): string {
+  const over = linkPointer && !drag
+    ? `(function(){var e=document.elementFromPoint(${x.toFixed(1)},${y.toFixed(1)});return !!e&&getComputedStyle(e).cursor==='pointer';})()`
+    : 'false';
+  return `var h=${over};if(h&&!c.__arArrow){c.__arArrow=c.innerHTML;c.innerHTML=${JSON.stringify(handSvg(isLookB() ? 0.85 : 1))};}else if(!h&&c.__arArrow){c.innerHTML=c.__arArrow;c.__arArrow=null;}`;
+}
+
+async function paintCursor(page: Page, x: number, y: number, drag = false): Promise<void> {
   // One round trip for the drawn cursor; the real pointer follows. Both are
   // needed: the drawn one is what the video shows, the real one drives hover
   // and drag selection.
   await page
     .evaluate(
-      `(function(){var c=document.getElementById('playwright-virtual-mouse');if(c){c.style.left="${x.toFixed(1)}px";c.style.top="${y.toFixed(1)}px";}window.__arCursorPos={x:${x.toFixed(1)},y:${y.toFixed(1)}};})()`,
+      `(function(){var c=document.getElementById('playwright-virtual-mouse');if(c){c.style.left="${x.toFixed(1)}px";c.style.top="${y.toFixed(1)}px";${pointerShapeJs(x, y, drag)}}window.__arCursorPos={x:${x.toFixed(1)},y:${y.toFixed(1)}};})()`,
     )
     .catch(() => {});
   await page.mouse.move(x, y).catch(() => {});
@@ -123,7 +149,7 @@ async function arc(page: Page, sx: number, sy: number, tx: number, ty: number, o
     }
     px = cx;
     py = cy;
-    await paintCursor(page, cx, cy);
+    await paintCursor(page, cx, cy, !o.tremor);
     const wait = t0 + i * FRAME_MS - Date.now();
     if (wait > 0) await sleep(wait);
     if (r >= 1) break;
@@ -229,7 +255,7 @@ export async function humanGlide(
   }
 
   // Exact target anchor
-  await paintCursor(page, targetX, targetY);
+  await paintCursor(page, targetX, targetY, opts.drag);
   setGlobalCursorPos(targetX, targetY);
   await sleep(rng() * 30);
 }
@@ -360,6 +386,7 @@ export function resetIdle(): void {
   nextIdleAt = 0;
   lastGlanceAt = 0;
   firstMoveS = null;
+  linkPointer = false;
   resetLookBIdle();
   setVoiceHeadFloor(0);
 }

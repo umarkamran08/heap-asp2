@@ -219,13 +219,23 @@ async function main() {
   for (const id of want) {
     const p = byId[id];
     if (!p || !p.evidence.length) continue;
-    let hs;
-    try { hs = haystacks(await get(p.docUrl.split("#")[0])); }
-    catch (e) { errors.push(id); warn(`${id}: could not fetch ${p.docUrl} (${e.message}); recording anyway`); continue; }
+    const pageHs = {}; // an item may be on another docs page (`page`, a full URL from core/findings.ts)
     for (const ev of p.evidence) {
+      const url = (ev.page || p.docUrl).split("#")[0];
+      if (!(url in pageHs)) {
+        try { pageHs[url] = haystacks(await get(url)); }
+        catch (e) {
+          // The page that proves the finding is gone: held like a missing text. Any other fetch trouble never holds.
+          pageHs[url] = ev.page && String(e.message) === "404" ? [] : null;
+          if (!pageHs[url]) { errors.push(id); warn(`${id}: could not fetch ${url} (${e.message}); recording anyway`); }
+        }
+      }
+      const hs = pageHs[url];
+      if (!hs) continue;
+      if (ev.endAt && !found(ev.endAt.text, hs) && !String(ev.clickTab ?? "").includes(" > ")) warn(`${id}: endAt text "${ev.endAt.text}" is not on ${url}: the hand stays on the highlight`);
       let ok = found(ev.text, hs);
       // Code inside a Demo/Code viewer tab loads on the click, so the fetched page never holds it: not checkable here.
-      if (!ok && String(ev.clickTab ?? "").includes(" > ")) { warn(`${id}: text is inside tab "${ev.clickTab}", not checked`); ok = true; }
+      if (!ok && hs.length && String(ev.clickTab ?? "").includes(" > ")) { warn(`${id}: text is inside tab "${ev.clickTab}", not checked`); ok = true; }
       rows.push({ id, ok, text: ev.text });
       if (!ok) (missing[id] ||= []).push(ev.text);
     }

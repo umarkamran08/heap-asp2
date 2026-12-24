@@ -1,12 +1,13 @@
 import { type Locator, type Page } from 'playwright';
 import { isFast } from './fast';
-import { getGlobalCursorPos, humanGlide, idleNudge, sleep, smoothWheelBurst } from './overlays/cursor';
+import { getGlobalCursorPos, humanGlide, idleNudge, setLinkPointer, sleep, smoothWheelBurst } from './overlays/cursor';
 import { rand } from './overlays/human';
 import { checkpoint, keyframe, keyframeNow, mark, probeText } from './timeline';
-import { voiceGate, voiceHoldMs, voiceLeftMs } from './voice';
+import { voiceGate, voiceHoldMs, voiceLastPlusMs, voiceLeftMs } from './voice';
 import { frameInset, isLookB } from './look';
-import { DOC_PACE, isBrisk, lookDownTo, lookGlide, pace, pick, readArticle } from './doc-pace';
+import { DOC_PACE, isBrisk, lookAtTitle, lookDownTo, lookGlide, pace, pick, readArticle, setBrisk } from './doc-pace';
 import { holdWithMotion } from './overlays/hold-motion';
+import { changesPage, leaveEarlyMs, openEvidencePage, preloadEvidencePages } from './evidence-page';
 
 /**
  * Doc evidence in the doc step (error clips: doc → highlight → IDE → demo → Notepad).
@@ -42,11 +43,23 @@ export interface DocEvidenceItem {
   pointBelow?: boolean;
   /**
    * v2, opt-in, with `select`: halfway through its line, one quick scroll over the whole page (~3 s: down to the
-   * end, up to the top, back to the highlighted text), to show that a name is nowhere else on it.
+   * end, up to the top, back to the highlighted text), to show that something is nowhere on it (a name, an agent, a step).
    */
   quickScroll?: boolean;
   /** `'demo'` on a look-B page with `docsAfterDemo`: shown after the demo (the "why"), not in the doc step. */
   after?: 'demo';
+  /**
+   * v2, opt-in: `text` is on another docs page (in assignment.json a docPath like the page's own, or a full URL;
+   * a full URL here). The hand opens it with a visible click and its line starts when the page is up
+   * (core/evidence-page.ts). An item without `page` is on the page under test: the hand goes back for it.
+   */
+  page?: string;
+  /**
+   * v2, opt-in, for the last item: where the hand goes under the closing line (its last `+` line), on the page
+   * that is open. `text` alone: it rests beside that text. `select`: that part is drag-selected. `pointBelow`: it
+   * rests in the empty space under it (where the missing piece belongs).
+   */
+  endAt?: { text: string; select?: string; pointBelow?: boolean };
 }
 
 // The repo's map is kept by reference and read when a page records: entries added to it after
@@ -127,11 +140,33 @@ export async function highlightDocEvidenceV2(
 ): Promise<void> {
   if (!items.length || isFast()) return;
   console.log(`   🔎 v2: line first, then a quick travel to each faulty doc text (${items.length} spot(s))...`);
-  for (const item of items) {
+  await preloadEvidencePages(page, items);
+  let home: string | undefined; // the page under test, once an item has left it
+  for (const [i, given] of items.entries()) {
+    // The closing line belongs to the covered pages then, not to this spot.
+    const item = given.endAt && lastOwnLine && i === items.length - 1 ? { ...given, endAt: undefined } : given;
+    // The next spot is on another page: the hand leaves a little before this line ends.
+    const early = changesPage(item, items[i + 1]) ? leaveEarlyMs() : 0;
     try {
+      if (changesPage(i ? items[i - 1] : { text: '' }, item)) {
+        if (i === 0) {
+          await approach?.();
+          if (approach) await preloadEvidencePages(page, items);
+        }
+        home ??= page.url();
+        await openEvidencePage(page, item.page ?? home);
+        // A person going to a page for one sentence knows where to look: the brisk pace, so the highlight lands inside its line.
+        setBrisk(true);
+        try {
+          await preciseEvidence(page, { ...item, select: item.pointBelow ? undefined : item.select ?? item.text }, { opened: true, early });
+        } finally {
+          setBrisk(false);
+        }
+        continue;
+      }
       if (item.select || item.pointBelow) {
-        if (item === items[0]) await approach?.();
-        await preciseEvidence(page, item, item === items[0]);
+        if (i === 0) await approach?.();
+        await preciseEvidence(page, item, { first: i === 0, early });
         continue;
       }
       await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
@@ -139,7 +174,7 @@ export async function highlightDocEvidenceV2(
       // v2: the evidence keyframe is taken at the end of the highlight hold, not before the travel.
       mark('evidence', item.text, { frame: false });
       const t0 = Date.now();
-      if (item === items[0]) await approach?.();
+      if (i === 0) await approach?.();
       const strict = !!(item.clickTab && item.tabStrict);
       if (item.clickTab) await clickDocTab(page, item.clickTab, strict, true);
       let target = (strict && (await findEvidence(page, item.text, true))) || (await findEvidence(page, item.text));
@@ -164,7 +199,11 @@ export async function highlightDocEvidenceV2(
       }
       console.log(`   ⏱️ evidence travel + select: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       // Hold the selection for the line: short looks with small cursor nudges, never a frozen hand.
-      const until = Date.now() + Math.max(1500, voiceHoldMs('evidence', lastOwnLine && item === items[items.length - 1]));
+      const until = Date.now() + Math.max(1500, voiceHoldMs('evidence', lastOwnLine && i === items.length - 1) - early);
+      if (item.endAt) {
+        await holdThenEndAt(page, item.endAt, until, (t) => holdWithMotion(page, t));
+        continue;
+      }
       // The keyframe is taken inside the hold (~1 s before it ends) and awaited, with a selection on screen:
       // fire-and-forget after the hold landed once the next spot had cleared it (heap-ntg2, 2026-12-08).
       const shotAt = until - 1000;
@@ -201,16 +240,30 @@ export async function highlightDocEvidenceV2(
       console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
     }
   }
+  setLinkPointer(false);
 }
 
 /** v2, `select` / `pointBelow` items: travel first, then the mark, then the exact drag (or the rest below). */
-async function preciseEvidence(page: Page, item: DocEvidenceItem, first = false): Promise<void> {
+async function preciseEvidence(
+  page: Page,
+  item: DocEvidenceItem,
+  /** `opened`: its page was just opened (`page`): the line starts now and covers the way to the spot. `early`: leave this long before the line ends. */
+  o: { first?: boolean; opened?: boolean; early?: number } = {},
+): Promise<void> {
   // The previous line ends on its own highlight; the doc line may still be running out under the first travel.
-  if (!first) await voiceGate('evidence');
+  if (!o.first) await voiceGate('evidence');
+  if (o.opened) {
+    mark('evidence', item.select ?? item.text, { frame: false });
+    if (item.page) await lookAtTitle(page);
+  }
   if (!item.pointBelow) await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
   const strict = !!(item.clickTab && item.tabStrict);
   if (item.clickTab) await clickDocTab(page, item.clickTab, strict, true);
   let target = (strict && (await findEvidence(page, item.text, true))) || (await findEvidence(page, item.text));
+  for (let k = 0; !target && o.opened && k < 15; k++) {
+    await sleep(150); // a page that just opened may still be drawing
+    target = (strict && (await findEvidence(page, item.text, true))) || (await findEvidence(page, item.text));
+  }
   if (!target && (await revealHiddenMatch(page, item.text))) target = await findEvidence(page, item.text);
   if (!target && (await openDetailsFor(page, item.text))) target = await findEvidence(page, item.text);
   if (target && !item.pointBelow) {
@@ -224,8 +277,10 @@ async function preciseEvidence(page: Page, item: DocEvidenceItem, first = false)
     }).catch(() => false));
     if (!atTop && (y == null || y < 150 + frameInset() || y > vh - 260)) await travelTo(page, target, item.text);
   }
-  await voiceGate('evidence');
-  mark('evidence', item.select ?? item.text, { frame: false });
+  if (!o.opened) {
+    await voiceGate('evidence');
+    mark('evidence', item.select ?? item.text, { frame: false });
+  }
   const scrollAt = Date.now() + voiceHoldMs('evidence', true) / 2;
   void checkpoint('evidence', `doc shows "${item.text}"`, () => (target ? probeText(target) : null));
   if (!target) {
@@ -240,7 +295,7 @@ async function preciseEvidence(page: Page, item: DocEvidenceItem, first = false)
   } else {
     await dragExact(page, target, item.text, item.select!);
   }
-  let until = Date.now() + Math.max(1500, voiceHoldMs('evidence'));
+  let until = Date.now() + Math.max(1500, voiceHoldMs('evidence') - (o.early ?? 0));
   const hold = async (t: number): Promise<void> => {
     if (item.pointBelow) await sleep(Math.max(0, t - Date.now())); // a resting hand
     else await holdWithMotion(page, t);
@@ -250,12 +305,81 @@ async function preciseEvidence(page: Page, item: DocEvidenceItem, first = false)
     await quickScroll(page, target);
     until = Math.max(until, Date.now() + 1500);
   }
+  if (item.endAt) return holdThenEndAt(page, item.endAt, until, hold);
   await hold(until - 1000);
   const sel = await page.evaluate(() => (window.getSelection()?.toString() ?? '').trim()).catch(() => '');
   console.log(`   ✔ held selection: "${sel}" cursor ${JSON.stringify(getGlobalCursorPos())}`);
-  if (!item.pointBelow && sel !== item.select) console.warn(`   ⚠️ v2: selection is "${sel}", wanted "${item.select}"`);
+  if (!item.pointBelow && sel.replace(/\s+/g, ' ') !== item.select) console.warn(`   ⚠️ v2: selection is "${sel}", wanted "${item.select}"`);
   await keyframeNow('evidence');
   await hold(until);
+}
+
+/**
+ * `endAt`: holds the highlight until the closing line starts (its keyframe is taken there), then the hand goes
+ * where the closing line points and stays until it ends. Never throws.
+ */
+async function holdThenEndAt(
+  page: Page,
+  spot: NonNullable<DocEvidenceItem['endAt']>,
+  until: number,
+  hold: (until: number) => Promise<void>,
+): Promise<void> {
+  const plus = voiceLastPlusMs('evidence');
+  await hold(plus == null ? until - 1000 : Math.max(Date.now() + 1200, Date.now() + plus));
+  await keyframeNow('evidence');
+  try {
+    const target = await findEvidence(page, spot.text);
+    if (!target) {
+      console.warn(`   ⚠️ endAt text not on ${page.url()}: "${spot.text}"`);
+      return await hold(until);
+    }
+    const vh = page.viewportSize()?.height ?? 900;
+    const y = await textCentreY(target, spot.text);
+    if (y == null || y < 70 + frameInset() || y > vh - 120) await travelTo(page, target, spot.text);
+    if (spot.select) {
+      await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
+      await dragExact(page, target, spot.text, spot.select);
+      await holdWithMotion(page, Math.max(until, Date.now() + 1200));
+      return;
+    }
+    const at = spot.pointBelow ? await spaceBelow(target, spot.text) : await locateText(target, spot.text);
+    if (at) await lookGlide(page, 'ex' in at ? at.ex - 6 : at.x, 'ey' in at ? at.ey + 12 : at.y);
+    await sleep(Math.max(1000, until - Date.now()));
+  } catch (e) {
+    console.warn(`   ⚠️ endAt "${spot.text}" failed: ${String(e).slice(0, 120)}`);
+  }
+}
+
+/**
+ * The link to `href` in the article nearest to `nearY`, wheeled into view when it is off screen. For
+ * core/evidence-page.ts. Null when the article has none.
+ */
+export async function articleLinkInView(page: Page, href: string, nearY: number): Promise<{ x: number; y: number; w: number; h: number } | null> {
+  const links = page.locator('article a[href]');
+  const n = await links.evaluateAll((as, [want, y]) => {
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < as.length; i++) {
+      const a = as[i] as HTMLAnchorElement;
+      const r = a.getBoundingClientRect();
+      if (a.origin !== location.origin || a.pathname.replace(/\/+$/, '') !== want || r.width < 4 || r.height < 4) continue;
+      const d = Math.abs(r.top + r.height / 2 - (y as number));
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }, [href, nearY] as [string, number]).catch(() => -1);
+  if (n < 0) return null;
+  const link = links.nth(n);
+  const vh = page.viewportSize()?.height ?? 900;
+  // The first line box of the link: one that wraps has an empty middle.
+  const box = (): Promise<{ x: number; y: number; w: number; h: number } | null> =>
+    link.evaluate((a) => { const r = a.getClientRects()[0]; return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; }).catch(() => null);
+  let b = await box();
+  if (b && (b.y < 70 + frameInset() || b.y + b.h > vh - 70)) {
+    await travelTo(page, link);
+    b = await box();
+  }
+  return b;
 }
 
 const QUICK_SCROLL_MS = 2800;
@@ -535,7 +659,7 @@ export async function selectDocTitle(page: Page, first?: DocEvidenceItem): Promi
     await dragSelect(page, h1, text);
     // A `select` page leaves before the line ends, so the travel to its first spot runs under the voice: longer for a far one.
     let leaveEarlyMs = 0;
-    if (first?.select) {
+    if (first?.select && !first.page) {
       const el = await findEvidence(page, first.text).catch(() => null);
       const y = el ? await textCentreY(el, first.text).catch(() => null) : null;
       leaveEarlyMs = y == null || Math.abs(y - (page.viewportSize()?.height ?? 900) / 2) > TOC_JUMP_PX ? 5500 : 2500;

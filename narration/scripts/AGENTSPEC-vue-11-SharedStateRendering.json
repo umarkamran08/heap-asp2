@@ -13,12 +13,16 @@
    "text": "So if you change something in the app, the agent's supposed to read it on its next turn."
   },
   {
-   "at": "+",
-   "text": "But the Shared State page says, uh, Agent Spec doesn't have shared state. And the other page never mentions it."
+   "at": "evidence#2",
+   "text": "But, uh, the Shared State page has a warning. Agent Spec has no shared state sync, so these patterns aren't available for it."
+  },
+  {
+   "at": "evidence#3",
+   "text": "This page doesn't tell you that. So I asked for this, and the item never got marked done."
   },
   {
    "at": "+",
-   "text": "So please say that on the Render Agent State page too. Thank you."
+   "text": "Please put the same warning on this page too. Thank you."
   }
  ]
 }

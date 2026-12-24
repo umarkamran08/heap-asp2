@@ -17,6 +17,8 @@ import type { DocEvidenceItem } from './doc-evidence';
  * - `level`: 1 = full finding clip (doc evidence + Notepad); 2 = already reported (KNOWN_ISSUE:
  *   doc → ide → demo, no highlight, no Notepad). Default 1.
  * - `evidence[].text` must be on the RENDERED doc page (CI holds the page otherwise).
+ *   `evidence[].page`: the text is on another docs page (a docPath like the page's own, or a full URL); it
+ *   is turned into a full URL here. `evidence[].endAt`: see core/doc-evidence.ts.
  * - `note`: the Notepad lines, written plainly (humanizeNote() gives the hurried style).
  * - `page`: the recorder page id, only when it differs from the assignment page's `id`. A page
  *   filmed in several clips puts a `finding` on each `links[]` entry instead, each with its `page`.
@@ -65,12 +67,15 @@ export function loadFindings(file = path.join(REPO_ROOT, 'assignment.json')): Fi
   if (!existsSync(file)) return out;
   const doc = JSON.parse(readFileSync(file, 'utf8'));
   const pages: any[] = doc.pages ?? [];
+  const urlOf = (docPath: string): string => (/^https?:\/\//.test(docPath) ? docPath : String(doc.docBase ?? '') + docPath);
+  const evidenceOf = (f: FindingRecord | undefined): DocEvidenceItem[] =>
+    (f?.evidence ?? []).map((e) => (e.page ? { ...e, page: urlOf(e.page) } : e));
   const take = (id: string, f: FindingRecord | undefined) => {
     if (!f) return;
     const key = f.page ?? id;
     const note = Array.isArray(f.note) ? f.note.join('\n') : f.note;
     if (note) out.FINDING_NOTES[key] = note;
-    if (f.evidence?.length) out.FINDING_EVIDENCE[key] = f.evidence;
+    if (f.evidence?.length) out.FINDING_EVIDENCE[key] = evidenceOf(f);
     if (f.level === 2) out.KNOWN_ISSUE.add(key);
   };
   for (const p of pages) {
@@ -87,8 +92,8 @@ export function loadFindings(file = path.join(REPO_ROOT, 'assignment.json')): Fi
     const key = recId(main);
     out.SAME_AS[recId(p)] = key;
     const docPath: string | null = p.docPath ?? null;
-    const url = docPath == null ? null : /^https?:\/\//.test(docPath) ? docPath : String(doc.docBase ?? '') + docPath;
-    (out.COVERS[key] ??= []).push({ id: recId(p), label: p.label ?? p.id, url, evidence: p.finding?.evidence ?? [] });
+    const url = docPath == null ? null : urlOf(docPath);
+    (out.COVERS[key] ??= []).push({ id: recId(p), label: p.label ?? p.id, url, evidence: evidenceOf(p.finding) });
   }
   return out;
 }
