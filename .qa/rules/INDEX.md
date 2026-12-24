@@ -66,7 +66,6 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | DRIFT | DRIFT §5. Unpredictable pages | [packs/drift.md](packs/drift.md) |
 | WORKFLOW | (intro: which flow when) | [CORE.md](CORE.md) |
 | WORKFLOW | WORKFLOW repos. One GitHub repo per framework, improvements ported by hand | [CORE.md](CORE.md) |
-| WORKFLOW | WORKFLOW port. Porting an improvement by hand | [flows/port.md](flows/port.md) |
 | WORKFLOW | WORKFLOW permissions. Standing permissions | [CORE.md](CORE.md) |
 | WORKFLOW | Flow A. New framework (no harness yet) | [flows/new-framework.md](flows/new-framework.md) |
 | WORKFLOW | Flow B. Testing day (existing framework) | [flows/testing-day.md](flows/testing-day.md) |

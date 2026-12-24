@@ -10,7 +10,6 @@ This file is the only one every job loads. Add the file for the job at hand:
 |---|---|
 | A framework with no harness yet | [flows/new-framework.md](flows/new-framework.md) (steps A1–A11), then the packs each step names |
 | A testing day on existing frameworks | [flows/testing-day.md](flows/testing-day.md) (steps B1–B7), [packs/drift.md](packs/drift.md) |
-| Porting an improvement to the shared pipeline repo | [flows/port.md](flows/port.md) |
 | Building pages, probing, writing findings | [packs/build.md](packs/build.md) |
 | Preparing a ❌/⚠️ clip (evidence, Notepad note, recorder actions) | [packs/clip.md](packs/clip.md), [packs/voice.md](packs/voice.md) |
 | Reviewing clips | [packs/review.md](packs/review.md) |
@@ -90,11 +89,9 @@ Each Vue repo runs its own backend; none depends on a React repo's servers at ru
 - Never print, log, paste or commit API keys, `.env` files or key files (`4-private/.env`, any `*.env` / `*.env.txt`).
 - The repos are public. The raw voice reference sample and API keys never go in them (see VOICE).
 
-## WORKFLOW repos. One GitHub repo per framework, improvements ported by hand
-- Each harness is one public repo named `heap-<code><digit>`: a deliberately vague, software-sounding name so it isn't obviously CopilotKit. Code = framework (`repoCodes` in `registry.json`; new framework → a new 3-letter code), digit = UI (1 React, 2 Vue, 3 Angular, 4 React Native). It holds the whole project: harness, `.github/workflows` CI/CD, narration, recorder, `.qa/`, review tooling. Agents commit and push here.
-- **GitHub login (owner 2026-12-22):** the `heap-*` repos use `umarkamran08`, set in each repo's own git config (commit name, private email, login). Prefix every `gh` command, and every tool that calls it (`fetch_run.py`, `day.py`), with `GH_TOKEN=$(gh auth token --user umarkamran08)`. Never print the token, run `gh auth switch`, push to the old private mirrors, or add another account as a collaborator (it shows in that account's public activity). Never name the owner's other GitHub account in these rules or in a harness repo: they are public.
-- The shared pipeline repo (`C:\Users\QS\Desktop\CopilotkitPeer`, GitHub `Copilotkit-Automation-Pipeline`) is a separate workspace the employees use: its own registry, qa-kit and harnesses, CI for working clips only (no voice, Notepad, error terminal, event logs, review or report). Nothing here writes to it. Never edit or push it from this workspace.
-- Porting an improvement there, when the owner wants to: [flows/port.md](flows/port.md) (WORKFLOW port).
+## WORKFLOW repos. One GitHub repo per framework
+- Each harness is one public repo named `heap-<code><digit>`. Code = framework (`repoCodes` in `registry.json`; new framework → a new 3-letter code), digit = UI (1 React, 2 Vue, 3 Angular, 4 React Native). It holds the whole project: harness, `.github/workflows` CI/CD, narration, recorder, `.qa/`, review tooling. Agents commit and push here.
+- **GitHub login (owner 2026-12-22):** the `heap-*` repos use `umarkamran08`, set in each repo's own git config (commit name, private email, login). Prefix every `gh` command, and every tool that calls it (`fetch_run.py`, `day.py`), with `GH_TOKEN=$(gh auth token --user umarkamran08)`. Never print the token, run `gh auth switch`, or add a collaborator.
 
 ## WORKFLOW permissions. Standing permissions
 Agents may: create the repo above, set the main repo's CI secrets with `python 4-private/set-secrets.py <repo>` (prints only ok/FAIL), push, dispatch CI, upload clips to Loom and build the Google Docs. No owner OK is needed for findings, statuses or narration (QA-RULES §6). Report what changed afterwards. Note: helper agents get blocked by the safety check on `gh repo create` even with this rule; then the main session creates the repo (the owner approved it) and hands the rest back.
