@@ -106,7 +106,9 @@ export function serversForPage(logs: LogSource[], demoUrl: string, sources: stri
 export function terminalStart(term: ServerTerminal, maxBytes = 64_000): string {
   const size = statSync(term.ptyFile).size;
   const head = readRange(term.ptyFile, 0, Math.min(size, maxBytes));
-  return size > maxBytes ? head.slice(0, head.lastIndexOf('\n') + 1) : head;
+  const text = size > maxBytes ? head.slice(0, head.lastIndexOf('\n') + 1) : head;
+  // Next.js's note on how fast the build machine's disk is: about the machine, not the doc or the app.
+  return text.replace(/[^\n]*Slow filesystem detected[^\n]*\n(?:[^\n]*local-development[^\n]*\n)?/g, '');
 }
 
 function readRange(file: string, from: number, to: number): string {
