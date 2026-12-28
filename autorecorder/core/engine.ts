@@ -37,6 +37,7 @@ import { firstCursorMoveS, getGlobalCursorPos, humanClick, humanGlide, humanScro
 import { between, jitter, pause, seedTake } from './overlays/human';
 import { carryCursorToNextPage, clickTaskbarApp, ensureOverlays, IDE_ROUTE_PATH, installOverlayInitScript, TERMINAL_ROUTE_PATH } from './overlays/taskbar';
 import { timeoutsFor } from './timeouts';
+import { showDocsDemo } from './docs-demo';
 import { docEvidenceFor, dragSelect, highlightDocEvidence, highlightDocEvidenceV2, selectDocTitle, travelTo, type DocEvidenceItem } from './doc-evidence';
 import { showAlsoPages, showDocsAfterDemo } from './also-pages';
 import { armBeforeNotepad, beforeNotepad, beforeNotepadRan, isFlowV2, setFindingFlow, setV2TailCut, SERVER_ERROR_MARK, v2TailCut, setFindingShape, setV2LoadError, isV2BuildLoadError } from './finding-flow';
@@ -862,6 +863,10 @@ export class RecordingEngine {
       else if (!(await hydration)) {
         console.warn(`   ⚠️ Doc page height still changing after 6s; scrolling anyway.`);
       }
+
+      // The docs' own live demo, when the page has one: used once before reading on (AUTORECORDER §2d).
+      // Between the `doc` line and the next gated mark, so the voice follows. Never throws.
+      await showDocsDemo(page);
 
       // v2 finding flow (AUTORECORDER §2c): no whole-page skim. Each evidence line starts first, then
       // the hand travels straight to its spot; with no evidence (level 2), straight to the first code block.

@@ -313,7 +313,8 @@ def run_checks(clip: Path, out: Path, timeline: Path | None = None, events: Path
     timeline = Path(timeline) if timeline else sibling(clip, ".timeline.json")
     events = Path(events) if events else sibling(clip, ".events.jsonl")
     tl = load_json(timeline)
-    ev = load_events(events)
+    # The live demo embedded in the doc page (AUTORECORDER §2d) is the docs' app: nothing it logged counts.
+    ev = [e for e in load_events(events) if not e.get("docsDemo") and e.get("kind") != "docs-demo"]
     expect_status = norm_status(expect_status)
     duration = ffprobe_duration(clip)
 

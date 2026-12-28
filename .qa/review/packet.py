@@ -791,6 +791,9 @@ def build_clip(clip, run_dir, repo, sections, out_dir, post_upload, run_label, d
             events.append(json.loads(line))
         except ValueError:
             pass
+    # The live demo embedded in the doc page (AUTORECORDER §2d) is the docs' app, not ours: nothing it logged counts.
+    docs_demo = next((e for e in events if e.get("kind") == "docs-demo" and e.get("step") == "end"), None)
+    events = [e for e in events if not e.get("docsDemo") and e.get("kind") != "docs-demo"]
     page = tl.get("page") if isinstance(tl.get("page"), dict) else {}
     slug = page.get("slug") or ""
     pg, link = repo["by_clip"].get(clip, (None, None))
@@ -861,6 +864,9 @@ def build_clip(clip, run_dir, repo, sections, out_dir, post_upload, run_label, d
         L.append(f"- report note: {str(n)[:160]}")
     if page.get("look") == "b":  # look B: no Notepad on camera (any level); the note is for the report only
         L.append("- look B: no Notepad segment or tile (expected); the clip ends after the closing line, like level 2")
+    if docs_demo:
+        L.append(f"- the doc page's own live demo is used until {fmt_t(docs_demo.get('t', 0))} ({docs_demo.get('outcome')}): "
+                 "the docs' app, not ours; its reply or error is never this page's result")
     if note:
         L.append(("- finding note (report only, not on camera): " if page.get("look") == "b" else "- notepad note: ")
                  + " / ".join(x.strip() for x in note.splitlines() if x.strip())[:420])

@@ -7,6 +7,7 @@ The review every clip needs before upload: rules, steps and commands in [packs/r
 | `sheets.py`, `SHEET-BRIEF.md` | answer sheets per doc page, saved in `2-shared/sheets/` |
 | `hear.py` | what the voice really says (faster-whisper, local) |
 | `cases.py`, `CASE-BRIEF.md` | key frames and strips from the finished file; the reviewer's brief |
+| `ci_cases.py` | runs the slow part of `hear.py` and `cases.py` in CI (job `review-prep`); both reuse its output by sha256 |
 | `results.py` | answers → `3-output/<date>/review/results.jsonl` |
 | `../report/gate.py` | blocks an upload or link without an `ok` |
 | `packet.py`, `ci_build.py`, `day.py` | log packets, built by CI. Extra help to look into a flagged clip; they decide nothing |

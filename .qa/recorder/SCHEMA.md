@@ -137,9 +137,12 @@ One JSON object per line, sorted by `t` (ties keep the order they happened in). 
 | `click` | `target`: `<tag>: <accessible name or text>` under the cursor. Every `humanClick` in the demo segment (doc, IDE-tab and taskbar clicks are not logged). Keyframes `click-before-<name>` (requested before the press) and `click-after-<name>` (~0.6 s after) |
 | `ui` | `ui` (kind: `buttons`, `input`, `img`, `iframe`, `canvas`, `svg`, `surface`, `error`, `text`), `text` (≤ 80 chars). A meaningful UI change in the demo, from a MutationObserver started when the demo has loaded: new buttons (names), inputs, images / iframes / canvases / large SVGs, generative-UI surfaces, alerts / error banners / Next.js error overlay, and text changes outside the chat (state panels, counters). Streaming text inside chat messages, spinners, the recorder's overlays and the docs site are ignored. Debounced (~800 ms quiet), at most 30 per clip, one keyframe `ui-<kind>` per batch |
 | `next-issue` | (2026-12-12, QA-RULES §1) `pill` (the Next.js issues pill's own text, e.g. `2 Issues`), `text`, `source` when known. Logged just before the recorder closes the pill (`dismissNextIssues` in `core/engine.ts`), one per distinct browser error captured up to then (console errors and uncaught errors, network failures left out); the collapsed pill shows only its count, so a pill with no captured error logs one line saying so. Checks list them as a warning and the review card shows them: they are judged like any other error |
+| `docs-demo` | The live demo embedded in the doc page was used (`core/docs-demo.ts`, AUTORECORDER §2d). `step`: `start` (`url`), `sent` (`text`), `reply` (`outcome`, `error`), `end` (`outcome`: `replied` / `still-replying` / `no-reply` / `error` / `not-sent` / `no-input` / `not-loaded` / `step-failed`, `seconds`). Keyframes `docs-demo-sent`, `docs-demo-reply`. The docs' app, not ours: never part of a result |
 
 Notes:
 
+- `docsDemo: true` on a `console`, `pageerror` or `network` event: it came from that embedded live demo.
+  The checks and the review tools leave these events out.
 - Console, page errors and network are recorded for the **whole** clip, the doc site included.
   docs.copilotkit.ai logs its own hydration errors on every load; use the marks to tell which
   segment an event belongs to. (The take's PASS/FAIL error checks still only look at the demo

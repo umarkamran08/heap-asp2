@@ -903,6 +903,28 @@ async function wheelIntoView(page: Page, target: Locator, text?: string, fast = 
   await sleep(120 + Math.random() * 120);
 }
 
+/**
+ * core/docs-demo.ts: a tall box (the docs' live demo) wheeled until its middle is mid-screen. The wheel turns
+ * beside it, never over it. Stops when the page can't move further.
+ */
+export async function bringToMiddle(page: Page, target: Locator): Promise<void> {
+  const vh = page.viewportSize()?.height ?? 900;
+  const mid = ((isLookB() ? frameInset() : 64) + vh - 48) / 2;
+  let last: number | null = null;
+  for (let i = 0; i < 12; i++) {
+    const box = await target.boundingBox({ timeout: 2000 }).catch(() => null);
+    if (!box) return;
+    const off = box.y + box.height / 2 - mid;
+    if (Math.abs(off) < 40 || (last !== null && Math.abs(off - last) < 4)) return;
+    last = off;
+    const pt = (await pageWheelPoint(page, { x: Math.max(box.x - 28, 8), y: mid })) ?? (await articlePoint(page));
+    const { x, y } = getGlobalCursorPos();
+    if (Math.abs(x - pt.x) > 20 || Math.abs(y - pt.y) > 60) await humanGlide(page, pt.x, pt.y);
+    await wheelBurst(page, Math.sign(off) * Math.min(Math.abs(off), 420));
+    await settled(target);
+  }
+}
+
 /** v2: a point over the article's left margin (never the docs sidebar or the "On this page" column). */
 async function articlePoint(page: Page): Promise<{ x: number; y: number }> {
   const vh = page.viewportSize()?.height ?? 900;

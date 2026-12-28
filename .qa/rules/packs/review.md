@@ -20,7 +20,7 @@ At most about 6 agents at once on this laptop.
 ```sh
 python K/sheets.py need W            # pages without a sheet -> W/docs, W/todo.json; agents write W/sheets (K/SHEET-BRIEF.md)
 python K/sheets.py add W             # checked, saved in 2-shared/sheets/
-python K/hear.py W/list.txt W        # voice to text, local
+python K/hear.py W/list.txt W        # voice to text; hear.py and cases.py reuse what CI made of the same file (<run>/review/cases/, by sha256), the rest is done here
 python K/cases.py W/list.txt W       # W/cases, W/batches.json, W/key.json (--media 1/1 builds only the images; it resumes)
 # one agent per batch of W/batches.json: "Read CASE-BRIEF.md and follow it. Work folder W. Cases ... Output name bNN."
 python K/results.py read W --date <date>
@@ -60,6 +60,7 @@ available…", blue/purple "Not supported…"), blue drag-selection.
 - Key frames: before the first message, each reply, before and after each click, new cards or errors, the last moment of the app, the end. Frames that look the same are left out; at most 8.
 - Each image carries a random code; a missing or wrong code means it was not opened, and the clip becomes `look`.
 - `key.json` and `meta/` hold clip names and statuses and are never shown to a reviewer.
+- CI (`ci_cases.py`) makes images, times and voice text only. Answer sheets, statuses, `key.json` and results stay local: CI artifacts are public.
 - The packets CI builds (`packet.py`, `ci_build.py`, `day.py`: logs, checkpoints, errors per clip) help the main session dig into a `look`. They never decide a clip.
 
 ## REVIEW §6. Answer sheets

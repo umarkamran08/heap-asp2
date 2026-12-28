@@ -61,6 +61,19 @@ def pages():
                        clips=[l["clip"] for l in p.get("links", []) if l.get("clip")], page=p, doc=doc)
 
 
+def prepared(paths):
+    """What CI made of finished files (ci_cases.py): ({sha256: meta file}, {sha256: transcript}). Looks in every
+    downloaded run and in the run folder of each path."""
+    runs = {os.path.dirname(os.path.dirname(os.path.abspath(p))) for p in paths} | set(glob.glob(os.path.join(WS, "3-output", "*", "runs", "*", "*", "*")))
+    metas, heard = {}, {}
+    for d in sorted(os.path.join(r, "review", "cases") for r in runs):
+        for f in glob.glob(os.path.join(d, "meta", "*.json")):
+            metas[(rjson(f) or {}).get("sha256")] = f
+        for f in glob.glob(os.path.join(d, "heard*.json")):
+            heard.update(rjson(f) or {})
+    return metas, heard
+
+
 FW = re.compile(r"(?i)google[- ]?antigravity|antigravity|openai[- ]agents[- ]python|openai agents( sdk)?( \(python\))?"
                 r"|agent[- ]spec|langgraph([- ]\(?python\)?)?|deep ?agents|google[- ]adk[- ]js")
 

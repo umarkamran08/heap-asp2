@@ -131,6 +131,13 @@ Clear to a software engineer in one watch. One problem per video; length and num
 - **Human:** same shape, varied wording, one "uh"/"umm", short ask.
 - **Full finding clips use the same order and proof rules in their docs part** (~20-25 s, owner 2026-12-21): the promise, then what is there instead or missing. The demo then shows what you'd see.
 
+## AUTORECORDER §2d. The doc page's own live demo
+Many doc pages have a live demo near the top (an iframe to the docs' hosted app). Every clip whose doc page has one, ✅ and ❌/⚠️, shows it being used once, after the title and before the page is read on (`core/docs-demo.ts`):
+- The page is wheeled until the demo is mid-screen. The hand clicks the demo's first suggestion button, or types one short prompt when it has none, and stays until the reply has rendered (at most 15 s). A demo without a chat input is looked at for ~3 s. Usually 5-12 s in all. A page without a demo is filmed as before.
+- **It is the docs' app, not ours.** Its reply or error is never the page's result: no mark, no checkpoint, no voice line. The log has `docs-demo` events, and its console, page and network errors carry `docsDemo: true`; checks and review leave them out.
+- An error or a missing reply there stays on screen, is logged, and the take goes on. It never fails a take.
+- Voice: it sits between the `doc` line and the next line, which waits for its own mark, so it adds a silence and no overlap. No script changes.
+
 ## AUTORECORDER §3. Working clips (✅ pages)
 - **Every clip, ✅ and ❌/⚠️, shows `VERSIONS.md`:** the core appends it as the last IDE tab (scrolled ~3 s, never selected) unless the page lists it already; missing locally → skipped with a log line. No mark unless the script has a `versions` line (VOICE §4): then it gets a `versions` mark and holds until the line ends.
 

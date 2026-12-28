@@ -11,7 +11,8 @@ Per clip, under a random case id so the reviewer sees neither clip name nor stat
   cases/<id>/s-*.jpg      the whole video as tiles, still parts left out; e-*.jpg: doc text marked in a failure video
   cases/<id>/page.md      the doc page (voiced videos only)
 key.json and meta/ (never shown to a reviewer): case -> clip, file, sha256, status, codes. batches.json: case ids per reviewer.
-Voice text: heard.json from hear.py (what is really said), else the script.
+Voice text: heard.json from hear.py (what is really said).
+Images and voice text CI already made of the very same file (ci_cases.py, found by sha256) are copied, not made again.
 """
 import argparse, random, shutil, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +21,8 @@ from common import *
 
 SKIP = re.compile(r"(?i)nextjs|^textarea|type a message")  # clicks that show nothing
 ABC = "ACEFHJKLMNPRTUVWXY3479"
+V = 3  # version of what media() makes: raise it when the images or meta change, so older ones are not reused
+READY = {}  # sha256 -> meta file CI made (main)
 NOT_DEMO = {"doc", "ide", "terminal", "versions", "failure", "server-error", "build-error", "notepad", "also", "dead-link", "end"}
 
 
@@ -37,6 +40,10 @@ def same(a, b, tol=30):
         return False
     d = ImageChops.difference(a.convert("L").resize((320, 180)), b.convert("L").resize((320, 180)))
     return sum(d.histogram()[25:]) < tol
+
+
+def case_id(clip, path):
+    return "c-" + hashlib.sha256((clip + os.path.basename(path) + "case").encode()).hexdigest()[:6]
 
 
 def clock(t):
@@ -179,13 +186,28 @@ def strips(small, step, last, dur, d, code):
     return out
 
 
+def reuse(clip, path, cid, work, sha):
+    """Copies the images and meta CI made of this very file. False: not there or not complete, so make them here."""
+    src = READY.get(sha)
+    m = rjson(src) if src else None
+    if not m or m.get("v") != V or m["clip"] != clip:
+        return False
+    imgs = os.path.join(os.path.dirname(os.path.dirname(src)), "cases", os.path.basename(src)[:-5])
+    if not all(os.path.isfile(os.path.join(imgs, f)) for f in m["codes"]):
+        return False
+    for f in m["codes"]:
+        shutil.copy(os.path.join(imgs, f), os.path.join(work, "cases", cid, f))
+    wjson(os.path.join(work, "meta", cid + ".json"), {**m, "file": os.path.abspath(path).replace(os.sep, "/")})
+    return True
+
+
 def media(job):
     """The slow part: every image of a case + meta.json. Skipped when meta.json is there for this very file."""
-    clip, path, cid, p, work = job
+    clip, path, cid, _, work = job
     d = os.path.join(work, "cases", cid)
     sha = sha256(path)
     old = rjson(os.path.join(work, "meta", cid + ".json"))
-    if old and old["sha256"] == sha and old.get("v") == 3:
+    if old and old["sha256"] == sha and old.get("v") == V:
         return
     rnd, codes = random.Random(cid + sha), {}
 
@@ -197,6 +219,8 @@ def media(job):
     for f in os.listdir(d):  # images of an earlier build of this case
         if re.fullmatch(r"([kse]-\d+|_k)\.jpg", f):
             os.remove(os.path.join(d, f))
+    if reuse(clip, path, cid, work, sha):
+        return
     pr = ffprobe(path)
     dur = pr["s"]
     tl, ev, place = find_take(clip, path, dur) or (None, [], lambda t: t)
@@ -215,7 +239,7 @@ def media(job):
     keep, lines = [], []
     for t, why, w in mo:
         im = frame(t)
-        if p["ui"] == "react-native" and not pr["audio"]:  # working clips: phone in the middle; failure clips place it elsewhere, so whole picture
+        if "-rn-" in clip and not pr["audio"]:  # working clips: phone in the middle; failure clips place it elsewhere, so whole picture
             im = im.crop((int(im.width * .33), 0, int(im.width * .67), im.height))
         if keep and same(keep[-1][3], im):
             keep[-1] = (t, why, max(w, keep[-1][2]), im)
@@ -234,7 +258,7 @@ def media(job):
         evid[n - 1] = f"- {f}: {clock(start)}, text marked on the docs page"
     wjson(os.path.join(work, "meta", cid + ".json"),
           dict(clip=clip, file=os.path.abspath(path).replace(os.sep, "/"), sha256=sha, seconds=round(pr["s"], 1), voice=pr["audio"], comment=pr["comment"],
-               timeline=bool(tl), app=app, frames=lines, v=3, actions=actions(ev, tl, place) if tl else [], strips=st, evidence=evid, black=bl, codes=codes))
+               timeline=bool(tl), app=app, frames=lines, v=V, actions=actions(ev, tl, place) if tl else [], strips=st, evidence=evid, black=bl, codes=codes))
 
 
 def text(work, cid, p, sheets, heard):
@@ -296,19 +320,20 @@ def main():
         if clip not in by:
             print("not in any assignment.json:", clip)
             continue
-        cid = "c-" + hashlib.sha256((clip + os.path.basename(path) + "case").encode()).hexdigest()[:6]
-        jobs.append((clip, path, cid, by[clip], a.work))
+        jobs.append((clip, path, case_id(clip, path), by[clip], a.work))
     if a.media:
         i, n = map(int, a.media.split("/"))
         jobs = jobs[i - 1::n]
-    heard = {k: v for f in glob.glob(os.path.join(a.work, "heard*.json")) for k, v in rjson(f, {}).items()}
+    metas, heard = prepared([j[1] for j in jobs])
+    READY.update(metas)
+    heard |= {k: v for f in glob.glob(os.path.join(a.work, "heard*.json")) for k, v in rjson(f, {}).items()}
     batches = rjson(os.path.join(a.work, "batches.json"), []) if a.ready else []
     if a.ready:
         given = {i for b in batches for i in b}
 
         def ready(j):
             m = rjson(os.path.join(a.work, "meta", j[2] + ".json"))
-            return m and m.get("v") == 3 and j[2] not in given and (not m["voice"] or m["sha256"] in heard)
+            return m and m.get("v") == V and j[2] not in given and (not m["voice"] or m["sha256"] in heard)
         jobs = [j for j in jobs if ready(j)]
     with ThreadPoolExecutor(a.jobs) as ex:
         list(ex.map(media, jobs))

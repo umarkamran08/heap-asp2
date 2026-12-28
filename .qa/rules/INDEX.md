@@ -25,6 +25,7 @@ Section IDs (`QA-RULES §8a`, `VOICE §5`, `Flow A`) are stable names used in ru
 | AUTORECORDER | AUTORECORDER §2a. One clip for several pages with the same error | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §2b. Clip shape by failure type | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §2c. v2 finding flow (default for finding clips) | [packs/clip.md](packs/clip.md) |
+| AUTORECORDER | AUTORECORDER §2d. The doc page's own live demo | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §3. Working clips (✅ pages) | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §4. Timeline marks | [packs/clip.md](packs/clip.md) |
 | AUTORECORDER | AUTORECORDER §5. Master core | [packs/clip.md](packs/clip.md) |

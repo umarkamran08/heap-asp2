@@ -29,6 +29,8 @@ For each case open `video.md`, every `s-*.jpg` (the whole video in order, each t
 - the voice says something the screen does not show, names the wrong page or framework, or says an odd or wrong word (the text is machine-heard: a small mishearing of a name like CopilotKit or useAgent is not a problem)
 - anything else out of place
 
+Many docs pages have a live demo inside the page, and the video uses it once near the start, before the code. It is the docs' own app: an error, no reply or an odd reply there is not a problem to report, and never shows that the page's result works or fails.
+
 Normal, never report: long waits for the agent, a still picture, silence between lines, the CopilotKit round button and its announcement box, the small recorder bar at the left edge, a browser or phone frame that differs between parts, code comments CHANGED / ADDED / HARNESS, selected text, a terminal with errors in a video that reports a problem, a red "1 Issue" badge that is closed after a moment, "Open debugger to view warnings" on the phone, made-up names and example.com addresses.
 
 `claim`, only when `video.md` asks for it (a video that reports a problem):

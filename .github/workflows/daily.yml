@@ -7,6 +7,7 @@ name: Daily QA run
 #              versions a new reader gets today (CopilotKit + AG-UI latest); page list split into shards
 #   record  -> one runner per shard: today's lockfiles, own servers (start-all.sh), records its pages
 #   report  -> narration fit/mix (saved audio only), clip checks, summary; artifacts run-<date> + run-<date>-clips-1..4
+#   review-prep -> images and voice text of the finished clips; artifacts run-<date>-review-1..4
 # No LLM, no Fish key, no voice sample in CI. The only secret is the doc agents' model key,
 # written to the backend .env at runtime and never printed. Harness ports only (never 3000/8000).
 
@@ -856,3 +857,64 @@ jobs:
             shard-*
             plan
           failOnError: false
+
+  review-prep:
+    # Images and voice text of every finished clip for the review (no LLM, no statuses), one runner per clips artifact:
+    # in the report job it would add 5+ minutes. Runs after the clips are uploaded and never fails the run.
+    name: Review prep ${{ matrix.part }}
+    needs: [plan, report]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.mode || 'record') == 'record' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run folder (timelines)
+        uses: actions/download-artifact@v4
+        with:
+          name: run-${{ needs.plan.outputs.date }}
+          path: out/run
+      - name: This part's clips (none = nothing to do)
+        uses: actions/download-artifact@v4
+        with:
+          pattern: run-${{ needs.plan.outputs.date }}-clips-${{ matrix.part }}
+          merge-multiple: true
+          path: out/run
+      - name: Cache static ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/ffmpeg-static
+          key: ffmpeg-static-linux64-v1
+      - name: Cache whisper model + pip packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/pip
+          key: review-prep-small.en-faster-whisper-1.2.1
+      - name: Install ffmpeg, pillow, faster-whisper
+        run: |
+          bash .qa/tools/get-ffmpeg.sh
+          echo "$HOME/ffmpeg-static" >> "$GITHUB_PATH"
+          fc-list 2>/dev/null | grep -qi dejavu || sudo apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true
+          for i in 1 2 3; do python -m pip install -q pillow numpy && break; sleep 10; done
+          for i in 1 2 3; do python -m pip install -q "faster-whisper==1.2.1" && break; sleep 10; done || true
+      - name: Images and voice text
+        run: python .qa/review/ci_cases.py out/run --out out/review --part ${{ matrix.part }}
+      - name: Upload run-${{ needs.plan.outputs.date }}-review-${{ matrix.part }}
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ needs.plan.outputs.date }}-review-${{ matrix.part }}
+          path: out/review/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+          compression-level: 0   # already compressed

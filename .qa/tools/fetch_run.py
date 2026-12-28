@@ -5,7 +5,8 @@
 
 The report job uploads run-<date> (summary, narration, checks, logs, timelines) plus the clips in
 run-<date>-clips-1..N (tools/split_clips.py; the finished 1.2x failure videos, badged and named, are in their
-deliver/ with names.json), the review packets in run-<date>-review and, only when dispatched with keep_1x, the 1x
+deliver/ with names.json), the review packets in run-<date>-review, the review cases' images and voice text in
+run-<date>-review-1..4 (review/ci_cases.py) and, only when dispatched with keep_1x, the 1x
 narrated clips in run-<date>-normal-speed. That one is skipped unless --with-1x (a ❌/⚠️ clip's review `video`
 dig-in path is the 1x file); one that was never uploaded is not reported as missing. Each is downloaded on its own (retried up to 3 times)
 and unpacked into DIR (each retried 3 times with a pause; an empty download counts as failed), default 3-output/<date>/runs/<repo>/r<run-id>/run-<date>/: the same folder

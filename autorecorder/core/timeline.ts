@@ -70,11 +70,40 @@ const clip = (s: unknown): string => {
   return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text;
 };
 
+/** Origins of the docs' embedded live demo in this take (core/docs-demo.ts): the docs' app, not ours. */
+let docsDemoOrigins = new Set<string>();
+/** Where a logged request came from (the origin of the frame that made it). */
+const madeBy = new WeakMap<object, string>();
+
+/** The doc page embeds a live demo served from `origin`: what it logs is tagged `docsDemo: true` in events.jsonl. */
+export function noteDocsDemo(origin: string): void {
+  if (origin) docsDemoOrigins.add(origin);
+}
+
+/** At save time, so what the demo logged while the page was loading is tagged too. */
+function tagDocsDemo(): void {
+  if (!docsDemoOrigins.size) return;
+  for (const e of events) {
+    if (e.kind !== 'console' && e.kind !== 'pageerror' && e.kind !== 'network') continue;
+    const from = `${e.url ?? ''} ${e.source ?? ''} ${e.stack ?? ''} ${madeBy.get(e) ?? ''}`;
+    if ([...docsDemoOrigins].some((o) => from.includes(o))) e.docsDemo = true;
+  }
+}
+
+function requestOrigin(req: any): string {
+  try {
+    return new URL(req.frame().url()).origin;
+  } catch {
+    return '';
+  }
+}
+
 const order = new WeakMap<object, number>();
-function push(kind: string, fields: Record<string, unknown>, t = now(), n = ++seq): void {
+function push(kind: string, fields: Record<string, unknown>, t = now(), n = ++seq, from = ''): void {
   if (!t0) return;
   const e: Event = { t, kind, ...fields };
   order.set(e, n);
+  if (from) madeBy.set(e, from);
   events.push(e);
 }
 const byTime = (a: { t: number }, b: { t: number }) => a.t - b.t || (order.get(a) ?? 0) - (order.get(b) ?? 0);
@@ -98,6 +127,7 @@ export function startTimeline(recordedPage?: Page): void {
   ended = 0;
   seq = 0;
   segment = '';
+  docsDemoOrigins = new Set();
   page = recordedPage;
   if (recordedPage) listen(recordedPage);
 }
@@ -132,14 +162,14 @@ function listen(p: Page): void {
     try {
       const url = req.url();
       if (url.startsWith('data:') || url.startsWith('blob:')) return;
-      push('network', { method: req.method(), url: clip(url), status: null, error: req.failure()?.errorText ?? 'failed' });
+      push('network', { method: req.method(), url: clip(url), status: null, error: req.failure()?.errorText ?? 'failed' }, undefined, undefined, requestOrigin(req));
     } catch {}
   };
   const onResponse = (res: any) => {
     try {
       const status = res.status();
       if (status < 400) return;
-      push('network', { method: res.request().method(), url: clip(res.url()), status });
+      push('network', { method: res.request().method(), url: clip(res.url()), status }, undefined, undefined, requestOrigin(res.request()));
     } catch {}
   };
   const onNav = (frame: any) => {
@@ -499,6 +529,7 @@ export function saveTimeline(path: string, clipId: string, videoDurationS?: numb
   }
   try {
     events.sort(byTime);
+    tagDocsDemo();
     writeFileSync(`${stem}.events.jsonl`, events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : ''));
   } catch {}
   t0 = 0;
