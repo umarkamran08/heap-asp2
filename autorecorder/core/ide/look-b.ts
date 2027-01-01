@@ -121,6 +121,39 @@ export function siblingTabs(rootDir: string, frontendDir: string | null, taken: 
   return out;
 }
 
+/** FNV-1a. */
+function fnv(s: string): number {
+  let h = 2166136261;
+  for (const ch of s) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * The activity bar's two counts (decoration, not data: owner, 2027-01-01). Changed files: per project and
+ * day, never below the `M` files the explorer shows. Extension updates: per day, the same in every project.
+ */
+export function activityCounts(project: string, shownChanges: number, now = new Date()): { changes: number; updates: number } {
+  const day = new Date(now.getTime() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+  const changes = 6 + (fnv(`changes|${project}|${day}`) >>> 8) % 18;
+  return { changes: Math.max(shownChanges, changes), updates: (fnv(`updates|${day}`) >>> 8) % 5 };
+}
+
+/**
+ * The `HARNESS` label in the comments the editor shows, in plain words; what the comment says was changed
+ * stays, so the viewer still reads which code is not the doc's. Code is never touched, files on disk keep
+ * the label, and line numbers do not move.
+ */
+export function plainTags(code: string): string {
+  return code
+    // `// HARNESS: what changed` -> `// what changed`
+    .replace(/((?:\/\/|#|\/\*|<!--|^[ \t]*\*)[ \t]*)HARNESS\b[ \t]*(?:\([^)\n]*\))?[ \t]*:[ \t]*/gm, '$1changed: ')
+    // anywhere later in a comment, or a bare `// HARNESS`
+    .replace(/((?:\/\/|(?:^|[ \t])#|\/\*|<!--|^[ \t]*\*)[^\n]*)/gm, (c) => c.replace(/\bHARNESS\b/g, 'changed here'));
+}
+
 /** More of the real repo tree: the root's own entries and the frontend folder's, harness folders left out. */
 export function treeExtras(rootDir: string, frontendDir: string | null): string[] {
   const out: string[] = [];

@@ -408,6 +408,9 @@ jobs:
           bash .qa/tools/get-ffmpeg.sh
           echo "$HOME/ffmpeg-static" >> "$GITHUB_PATH"
 
+      - name: Desktop UI font for the demo app (system-ui, sans-serif)
+        continue-on-error: true
+        run: bash .qa/tools/desktop-fonts.sh
       - name: Record
         id: rec
         env:

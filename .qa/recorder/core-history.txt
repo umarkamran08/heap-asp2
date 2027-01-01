@@ -279,3 +279,7 @@ b25c5ae5781b8d62  overlays/browser-frame.ts
 25a72c39b672d11c  overlays/look-b.ts
 b24b6ddb341b5cec  timeline.ts
 db5d71146702b966  types.ts
+# core of 2027-01-01 (highlight checks, docs zoom)
+a42801ab8932dc49  ide/generator.ts
+d74c4b6502586e4c  ide/look-b.ts
+0258c3876621bddf  overlays/look-b.ts

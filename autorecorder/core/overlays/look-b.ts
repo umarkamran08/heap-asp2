@@ -148,8 +148,7 @@ function taskbarHtml(w: TaskbarB): string {
     '<div style="display:flex;align-items:center;gap:2px;font-size:12px;color:#f3f3f3;height:40px;">',
     `<div style="width:26px;height:40px;display:flex;align-items:center;justify-content:center;">${I.up}</div>`,
     `<div style="display:flex;align-items:center;gap:13px;padding:0 9px;height:40px;">${I.mic}${I.wifi}${I.vol}${I.bat}</div>`,
-    '<div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;padding:0 6px 0 4px;">',
-    '<span id="ar-b-time" style="font-size:12px;color:#f3f3f3;"></span><span id="ar-b-date" style="font-size:12px;color:#f3f3f3;"></span></div>',
+    // No time and date (owner, 2027-01-01): Windows' own "Show time and date in the System tray" switched off.
     `<div style="width:32px;height:40px;display:flex;align-items:center;justify-content:center;">${I.bell}</div>`,
     '</div>',
   ].join('');
@@ -256,16 +255,6 @@ export function lookBInitScript(opts: { demoOrigin: string; docOnly?: boolean })
           if (root || /hidden|clip/.test(getComputedStyle(t).overflowY)) t.scrollTop = 0;
         }, true);
       }
-      var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
-      var tick = function () {
-        // Local desk time: a fixed +5 h from UTC, applied here only (the page's own Date is untouched).
-        var d = new Date(Date.now() + 5 * 3600 * 1000);
-        var hh = d.getUTCHours();
-        var te = document.getElementById('ar-b-time');
-        var de = document.getElementById('ar-b-date');
-        if (te) te.textContent = ((hh % 12) || 12) + ':' + pad2(d.getUTCMinutes()) + ' ' + (hh < 12 ? 'am' : 'pm');
-        if (de) de.textContent = pad2(d.getUTCDate()) + '/' + pad2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
-      };
       var skin = function () {
         var bar = document.getElementById('win11-taskbar-overlay') || window.__autorecordBar;
         if (bar && bar.getAttribute('data-ar-look') !== 'b') {
@@ -273,7 +262,6 @@ export function lookBInitScript(opts: { demoOrigin: string; docOnly?: boolean })
           bar.style.cssText = ${JSON.stringify(barCss)};
           bar.innerHTML = ${JSON.stringify(taskbarHtml(w))};
           if (window.__arPaintActive) window.__arPaintActive(app);
-          tick();
         }
         var c = document.getElementById('playwright-virtual-mouse') || window.__autorecordCursor;
         if (c && c.getAttribute('data-ar-look') !== 'b') {
@@ -285,7 +273,7 @@ export function lookBInitScript(opts: { demoOrigin: string; docOnly?: boolean })
       };
       window.__arLookBSkin = skin;
       document.addEventListener('DOMContentLoaded', skin);
-      setInterval(function () { skin(); tick(); if (browserPage && window.__arFramePaint) window.__arFramePaint(); }, 500);
+      setInterval(function () { skin(); if (browserPage && window.__arFramePaint) window.__arFramePaint(); }, 500);
       // Re-skin / re-attach as soon as anything (the default overlay script, a React render) changes
       // <html>'s children. <html> may not exist yet when this runs: watch the document until it does.
       var watched = null;

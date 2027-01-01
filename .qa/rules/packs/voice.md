@@ -96,6 +96,7 @@ For pages on the v2 flow (AUTORECORDER §2c: look B or `findingFlow: 'v2'`). Sam
 - React Native demo: `demo` (short), then `action` (the engine's own mark when the mirror is up). It covers the app opening (~10 s): what's on the screen. Then `action#2` covers paste + send (~8 s): what I'm asking and what should happen.
 - `click` (optional): a tap before the prompt (RN suggestion chip), what's tapped.
 - `sent` (short reaction), `waiting` (optional: dropped when the reply comes quickly, which is fine), `waiting#2` (optional, only on pages whose agent takes 40 s or more: a second short "still going" line ~30 s later), `result` + `+`.
+- `terminal` (optional): one short line while the server terminal is up, right before `demo`: the app is already running. If the terminal shows an error, say it is a separate one only when that was checked; otherwise leave the line out.
 - `server-error` (only when a server prints an error): what the terminal shows, in general terms.
 - `also`, `also#2` … (only when the page's video covers `sameAs` pages, AUTORECORDER §2a): rule 8, one per covered page; after the last `evidence`, before `ide` (look B `docsAfterDemo`: after `result`).
 - `notepad` + closing `+`.

@@ -3,7 +3,7 @@ import { codiconFace, ICON_FAMILY, monoFontFace, MONO_STACK, uiFontFace, VSCODE_
 import { basename, join } from 'node:path';
 import { createHighlighter, type Highlighter } from 'shiki';
 import { VUE_LOGO_SVG } from './look-b';
-import { GREYED_FILE, lookBHighlight, lookBIdeParts, lookBScript, setiIcon, type IdeLookB } from './look-b';
+import { activityCounts, GREYED_FILE, plainTags, lookBHighlight, lookBIdeParts, lookBScript, setiIcon, type IdeLookB } from './look-b';
 
 export { type IdeLookB };
 
@@ -221,7 +221,7 @@ export async function generateIdeHtml(
       }
       const raw = missing ? '// File not found' : readFileSync(fullPath, 'utf-8');
       // Normalize CRLF so a stray \r never lands inside a rendered code line.
-      const code = raw.replace(/\r\n/g, '\n');
+      const code = look ? plainTags(raw.replace(/\r\n/g, '\n')) : raw.replace(/\r\n/g, '\n');
       const ext = basename(tab.filePath).split('.').pop() ?? '';
       const lang = langFor(ext);
       const lines = look && lang ? await lookBHighlight(code, lang).catch(() => null) : null;
@@ -449,6 +449,7 @@ export async function generateIdeHtml(
   const primaryExt = basename(primaryFilePath).split('.').pop() ?? '';
   const primaryLang = getLangLabel(primaryExt);
   const projectName = basename(rootDir) || 'workspace';
+  const counts = look ? activityCounts(projectName, treeNodes.filter((n) => n.includes('class="gtag"')).length) : { changes: 12, updates: 1 };
   const lb = look ? lookBIdeParts(look, setiIcon, ci, MONO_STACK) : null;
 
   return `<!DOCTYPE html>
@@ -982,9 +983,9 @@ export async function generateIdeHtml(
         <div class="activity-group">
           <div class="activity-icon active">${ci(CI.files, 24)}</div>
           <div class="activity-icon">${ci(CI.search, 24)}</div>
-          <div class="activity-icon">${ci(CI.scm, 24)}<span class="badge">12</span></div>
+          <div class="activity-icon">${ci(CI.scm, 24)}<span class="badge">${counts.changes}</span></div>
           <div class="activity-icon">${ci(CI.debug, 24)}</div>
-          <div class="activity-icon">${ci(CI.extensions, 24)}<span class="badge">1</span></div>
+          <div class="activity-icon">${ci(CI.extensions, 24)}${counts.updates ? `<span class="badge">${counts.updates}</span>` : ''}</div>
           <div class="activity-icon">${ci(CI.beaker, 24)}</div>${lb ? lb.activityExtra : ''}
         </div>
         <div class="activity-group">

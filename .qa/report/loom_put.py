@@ -3,7 +3,7 @@ Usage: python loom_put.py <recipe.json> <file>
 recipe.json = the data object returned by createLoomObjectUpload (putUrl, putHeaders, awsSigV4).
 Refuses a file without an `ok` review (gate.py).
 Prints only the HTTP status (and error body on failure); never prints credentials."""
-import datetime, hashlib, hmac, json, os, sys, urllib.parse, urllib.request
+import datetime, hashlib, hmac, json, os, re, sys, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gate import why_blocked
@@ -16,6 +16,9 @@ if blocked:
 recipe = json.load(open(sys.argv[1], encoding="utf-8"))
 recipe = recipe.get("data", recipe)
 body = open(sys.argv[2], "rb").read()
+# Our own processing note (the mp4 comment, `qa-speed=...`) is blanked in what is sent; the file on disk keeps it,
+# because the tools and the review hash read it. Same length, so the announced size and the video data stay right.
+body = re.sub(rb"qa-speed=[ -~]*", lambda m: b" " * len(m.group(0)), body)
 cred = recipe["awsSigV4"]
 url = urllib.parse.urlsplit(recipe["putUrl"])
 region, service = cred["region"], cred.get("service", "s3")
