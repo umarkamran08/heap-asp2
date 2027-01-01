@@ -171,9 +171,15 @@ export interface PageDefinition {
 
   /**
    * Look B: CSS selector of the area of the app the voice talks about. The hand points at it while the
-   * `demo` line plays and first thing on the `result` line.
+   * `demo` line plays, and goes there once on the `result` line and rests.
    */
   demoFocus?: string;
+
+  /**
+   * Look B: the exact spot in the `demoFocus` area, as fractions of its width and height (0-1). In the Android
+   * emulator window: the spot in the phone's screen. Unset = a free point in or beside the area.
+   */
+  demoFocusAt?: { x: number; y: number };
 
   /**
    * A few seconds of the running servers' terminal window between the IDE and the demo (AUTORECORDER §1).

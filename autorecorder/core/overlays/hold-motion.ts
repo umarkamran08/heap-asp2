@@ -1,15 +1,15 @@
 import { type Page } from 'playwright';
 import { FRAME_HEIGHT, isLookB } from '../look';
-import { getGlobalCursorPos, humanGlide, sleep } from './cursor';
+import { logEvent, timelineMarks } from '../timeline';
+import { getGlobalCursorPos, glideDurationMs, humanGlide, sleep } from './cursor';
 import { idleRand } from './human';
 
 /**
  * Look B (core/look.ts): what the hand does while a selection is held for its voice line (doc
- * `evidence`, IDE `added` / `versions`). Instead of the default tiny +-15 px nudges: now and then a
- * slow sweep ~10 px under the selected text, or a small 30-60 px loop near it, as a person points at
- * what they are talking about. Draws only from the idle stream (human.ts idleRand), so the seeded
- * pacing of the take's real actions does not depend on how long a hold lasts; every gesture is
- * planned to end before `until`. Never moves the selection (no button is pressed).
+ * `evidence`, IDE `added` / `versions`): at most one slow pass (1-1.5 s) under the selected text, then it
+ * rests beside it with a rare small drift. Draws only from the idle stream (human.ts idleRand), so the
+ * seeded pacing of the take's real actions does not depend on how long a hold lasts; every move is planned
+ * to end before `until`. Never moves the selection (no button is pressed).
  */
 
 type Rect = { left: number; right: number; top: number; bottom: number };
@@ -121,79 +121,103 @@ async function selectionRect(page: Page): Promise<Rect | null> {
 const clampX = (x: number): number => Math.min(1880, Math.max(30, x));
 const clampY = (y: number): number => Math.min(1010, Math.max(FRAME_HEIGHT + 20, y));
 
-/** One slow sweep under the selection, left to right or back (~1-1.8 s). */
-async function sweep(page: Page, r: Rect, budgetMs: number, deadline: number): Promise<void> {
-  const y = clampY(r.bottom + 8 + idleRand() * 5);
-  const w = Math.max(40, r.right - r.left);
-  const a = r.left + w * (0.02 + idleRand() * 0.15);
-  const b = r.right - w * (idleRand() * 0.15);
-  const [x0, x1] = idleRand() < 0.7 ? [a, b] : [b, a];
-  const slow = Math.min(4, Math.max(1.6, budgetMs / 700));
-  if (!(await safeGlide(page, clampX(x0), y, { idle: true, deadline }))) return;
-  if (Date.now() >= deadline) return;
-  await sleep(Math.min(120 + idleRand() * 200, Math.max(0, deadline - Date.now())));
-  await safeGlide(page, clampX(x1), y + (idleRand() - 0.5) * 4, { idle: true, slow, deadline });
+/** A refused move goes to the take's log: a hand that stays where it was is otherwise unexplained. */
+function logRefused(what: string, why: string): void {
+  console.log(`   🖐️ hand: no safe point for ${what} (${why}), it stays where it is`);
+  logEvent('hand', { step: 'refused', target: what, why });
 }
 
-/** A small loop (30-60 px across) near the end of the selection. */
-async function loop(page: Page, r: Rect, deadline: number): Promise<void> {
-  const rad = 15 + idleRand() * 15;
-  const cx = clampX(r.right - Math.min(80, (r.right - r.left) / 3) + (idleRand() - 0.5) * 30);
-  const cy = clampY(r.bottom + rad + 4);
-  const dir = idleRand() < 0.5 ? 1 : -1;
-  const a0 = idleRand() * Math.PI * 2;
-  for (let k = 0; k <= 6; k++) {
-    if (Date.now() >= deadline) return;
-    const a = a0 + dir * (k / 6) * Math.PI * 2;
-    await safeGlide(page, clampX(cx + Math.cos(a) * rad), clampY(cy + Math.sin(a) * rad * 0.8), { idle: true, slow: 1.3, deadline });
-  }
+/** One slow move of 1-1.5 s, whatever the distance. Returns false when nothing near (x, y) is safe. */
+export async function slowPass(page: Page, x: number, y: number, deadline: number): Promise<boolean> {
+  const from = getGlobalCursorPos();
+  // glideDurationMs varies by +-20% around its middle: 1250 ms gives 1.0-1.5 s. (0.7: look B's hand speed.)
+  const usual = glideDurationMs(Math.hypot(x - from.x, y - from.y), () => 0.5) * (isLookB() ? 0.7 : 1);
+  return safeGlide(page, x, y, { idle: true, slow: 1250 / usual, deadline });
 }
+
+/** The hand at rest until `until`: a drift of a few px every 4-7 s, nothing else. */
+async function restHand(page: Page, until: number): Promise<void> {
+  while (Date.now() < until) {
+    await sleep(Math.min(4000 + idleRand() * 3000, Math.max(0, until - Date.now())));
+    if (!isLookB() || until - Date.now() < 900) continue;
+    const { x, y } = getGlobalCursorPos();
+    await humanGlide(page, clampX(x + (idleRand() - 0.5) * 12), clampY(y + (idleRand() - 0.5) * 8), undefined, { idle: true, slow: 2, deadline: until - 250 });
+  }
+  if (Date.now() < until) await sleep(until - Date.now());
+}
+
+/** Px from the hand to the nearest edge of `r` (0 inside it). */
+function handAway(r: Rect): number {
+  const { x, y } = getGlobalCursorPos();
+  return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+}
+
+/** The selection that already had its pass: a hold in two halves (around its keyframe) makes one. */
+let passedFor = '';
+/** The hand further than this from the held selection goes back to it once. */
+const NEAR_PX = 140;
 
 /**
- * Hold until `until` (Date.now() ms), with look-B hand gestures near the selection. Outside look B it
- * only sleeps (callers keep their own default path). Never throws.
+ * Hold until `until` (Date.now() ms) with the hand at the selection: one slow pass per selection, then
+ * rest. `pass: false`: no pass (another move of the same line has it). Outside look B it only sleeps
+ * (callers keep their own default path). Never throws.
  */
-export async function holdWithMotion(page: Page, until: number): Promise<void> {
+export async function holdWithMotion(page: Page, until: number, o: { pass?: boolean } = {}): Promise<void> {
   try {
-    while (Date.now() < until) {
-      const left = until - Date.now();
-      const rest = Math.min(left, 350 + idleRand() * 650);
-      await sleep(rest);
-      const budget = until - Date.now();
-      if (!isLookB() || budget < 1500) continue;
-      const r = await selectionRect(page);
-      if (!r) continue;
-      // Every gesture stops ~250 ms before the hold ends, whatever the machine's painting speed.
-      const deadline = until - 250;
-      if (idleRand() < 0.62) await sweep(page, r, Math.min(budget - 400, 1800), deadline);
-      else if (budget > 2200) await loop(page, r, deadline);
+    if (isLookB()) {
+      await sleep(Math.min(Math.max(0, until - Date.now()), 350 + idleRand() * 650));
+      const r = until - Date.now() > 1500 ? await selectionRect(page) : null;
+      if (r) {
+        const key = [r.right - r.left, r.bottom - r.top].map(Math.round).join('x') + (await heldText(page));
+        const due = o.pass !== false && key !== passedFor;
+        // Gestures stop ~250 ms before the hold ends, whatever the machine's painting speed.
+        const deadline = until - 250;
+        const y = clampY(r.bottom + 8 + idleRand() * 5);
+        const hand = getGlobalCursorPos().x;
+        // From where the hand is towards the far end of the text, 420 px at most.
+        const toLeft = hand > (r.left + r.right) / 2;
+        const end = toLeft ? r.left + (r.right - r.left) * (0.05 + idleRand() * 0.15) : r.right - (r.right - r.left) * (0.05 + idleRand() * 0.15);
+        const x = clampX(handAway(r) > NEAR_PX ? end : toLeft ? Math.max(end, hand - 420) : Math.min(end, hand + 420));
+        if (due || handAway(r) > NEAR_PX) {
+          if (due) passedFor = key;
+          if (!(await slowPass(page, x, y, deadline))) logRefused('the selected text', 'controls around it');
+        }
+      }
+      await restHand(page, until);
     }
+    if (Date.now() < until) await sleep(until - Date.now());
   } catch {
     /* a gesture failing never breaks the hold */
   }
 }
 
+async function heldText(page: Page): Promise<string> {
+  return page.evaluate(() => (window.getSelection()?.toString() ?? '').slice(0, 200)).catch(() => '');
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Look B in the demo: what the hand does while the `result` line, its `+` lines and the closing line
- * play over the answer (and, in single moves, during the agent wait). Always about the thing the voice
- * talks about: beside / under the newest reply (or blank chat space), beside the user's prompt, the page's own
- * target region (demo.render / expectUi selectors, set per take), else the chat column. Now and then
- * a small wheel turn of the chat when it scrolls, and back to where it was. Never a click, never a
- * selection, never a key. Idle stream only; every move is clock-bound and ends before the hold does.
+ * play over the answer. It goes once to the spot the line is about (the page's `demoFocus` area, its other
+ * target selectors, else the newest reply, else the chat; on the Android emulator window a point in the phone's
+ * screen) and rests there. It points at what is on screen or at the place itself, never clicks, selects,
+ * scrolls or types. Idle stream only; every move is clock-bound and ends before the hold does.
  * ---------------------------------------------------------------------------------------------- */
 
 const ASSISTANT = '.copilotKitAssistantMessage, [data-message-role="assistant"], [data-role="assistant"]';
 const USER = '.copilotKitUserMessage, [data-message-role="user"], [data-role="user"]';
 let focusSelectors: string[] = [];
 let focusLeads = false;
+let focusAt: { x: number; y: number } | undefined;
 
 /**
  * Engine: the page's own target region(s) for this take (demoFocus, demo.render, expectUi selectors).
- * `leads` (the page sets `demoFocus`): a hold starts there, and only then goes to the reply.
+ * `leads` (the page sets `demoFocus`): the hand also points there under the `demo` line. `at`: the exact
+ * spot in the area (or in the phone's screen), as fractions of its width and height.
  */
-export function setDemoFocus(sels: string[], leads = false): void {
+export function setDemoFocus(sels: string[], leads = false, at?: { x: number; y: number }): void {
   focusSelectors = sels.filter(Boolean);
   focusLeads = leads;
+  focusAt = at;
 }
 
 /** Look B: whether this take's page has a `demoFocus` area the hand goes to first. */
@@ -201,16 +225,14 @@ export function demoFocusLeads(): boolean {
   return isLookB() && focusLeads;
 }
 
-/** Look B, page with `demoFocus`: the hand goes to that area and points along it until `until`. Never throws. */
+/** Look B, page with `demoFocus`: the hand goes to that area once and rests there until `until`. Never throws. */
 export async function pointAtDemoFocus(page: Page, until: number): Promise<void> {
-  if (!demoFocusLeads()) return;
+  if (!demoFocusLeads() || until - Date.now() < 700) return;
   try {
-    while (until - Date.now() > 700) {
-      const r = (await demoAreas(page))?.focus;
-      if (!r) return;
-      await readAlong(page, r, until);
-      await sleep(Math.min(400 + idleRand() * 500, Math.max(0, until - Date.now())));
-    }
+    const r = (await demoAreas(page))?.focus;
+    if (!r) return;
+    await goTo(page, r, 'demoFocus', until - 250);
+    await restHand(page, until);
   } catch {
     /* only a hand movement */
   }
@@ -221,8 +243,8 @@ interface Areas {
   prompt: Rect | null;
   focus: Rect | null;
   chat: Rect | null;
-  /** Scrollable chat box (it really scrolls) and where it is now. */
-  scroll: (Rect & { room: number; at: number }) | null;
+  /** The device screen in the emulator window (overlays/emulator-window.ts), when it is open. */
+  phone: Rect | null;
 }
 
 async function demoAreas(page: Page): Promise<Areas | null> {
@@ -235,106 +257,181 @@ async function demoAreas(page: Page): Promise<Areas | null> {
       if (r.width < 8 || r.height < 6 || r.bottom < top || r.top > bottom) return null;
       return { left: Math.max(4, r.left), right: Math.min(window.innerWidth - 4, r.right), top: Math.max(top, r.top), bottom: Math.min(bottom, r.bottom) };
     };
+    // The page's own target also counts while it is empty (a list with no rows yet): the place is on screen.
+    var place = function (el) {
+      var v = vis(el);
+      if (v || !el) return v;
+      var r = el.getBoundingClientRect(), y = r.top + r.height / 2;
+      if (r.width < 40 || getComputedStyle(el).visibility === 'hidden' || y < top || y > bottom - 24) return null;
+      return { left: Math.max(4, r.left), right: Math.min(window.innerWidth - 4, r.right), top: r.top, bottom: r.top + 24 };
+    };
     var last = function (sel) { var all = document.querySelectorAll(sel); return all.length ? all[all.length - 1] : null; };
     var reply = last(A);
     var focus = null;
-    for (var i = 0; i < F.length && !focus; i++) { try { var el = document.querySelector(F[i]); if (el && vis(el)) focus = el; } catch (e) {} }
+    for (var i = 0; i < F.length && !focus; i++) { try { var el = document.querySelector(F[i]); if (el && place(el)) focus = el; } catch (e) {} }
     var box = document.querySelector(INPUT), chat = null;
     for (var e = box ? box.parentElement : null; e && e !== document.body; e = e.parentElement) {
       if (e.getBoundingClientRect().height > window.innerHeight * 0.45) { chat = e; break; }
     }
-    var scroll = null, start = reply || last(U);
-    for (var s = start ? start.parentElement : null; s && s !== document.body; s = s.parentElement) {
-      var oy = getComputedStyle(s).overflowY;
-      if ((oy === 'auto' || oy === 'scroll') && s.scrollHeight > s.clientHeight + 60) {
-        var v = vis(s);
-        if (v) { v.room = s.scrollHeight - s.clientHeight; v.at = s.scrollTop; scroll = v; }
-        break;
-      }
-    }
-    return { reply: vis(reply), prompt: vis(last(U)), focus: vis(focus), chat: vis(chat), scroll: scroll };
+    var phone = document.querySelector('#__autorecord_emulator.open #screen');
+    return { reply: vis(reply), prompt: vis(last(U)), focus: place(focus), chat: vis(chat), phone: vis(phone) };
   })(${JSON.stringify(ASSISTANT)}, ${JSON.stringify(USER)}, ${JSON.stringify(focusSelectors)}, ${JSON.stringify('textarea, input[type="text"], [contenteditable="true"]')})`;
   return (await page.evaluate(js).catch(() => null)) as Areas | null;
 }
 
-/** A slow pass along a box: across one to three of its text rows, as eyes and hand read it. */
-async function readAlong(page: Page, r: Rect, deadline: number): Promise<void> {
-  const rows = Math.min(3, Math.max(1, Math.floor((r.bottom - r.top) / 40)));
-  for (let k = 0; k < rows && Date.now() < deadline - 300; k++) {
-    // Under the text line (between lines / below the block), never on a control: safeGlide checks it.
-    const y = clampY(k === rows - 1 ? r.bottom + 12 : r.top + ((k + 1) / rows) * (r.bottom - r.top));
-    const w = Math.max(60, r.right - r.left);
-    if (!(await safeGlide(page, clampX(r.left + w * (0.03 + idleRand() * 0.1)), y, { idle: true, deadline }))) continue;
-    await sleep(Math.min(150 + idleRand() * 250, Math.max(0, deadline - Date.now())));
-    await safeGlide(page, clampX(r.right - w * (0.05 + idleRand() * 0.2)), y + (idleRand() - 0.5) * 6, { idle: true, slow: 2.2 + idleRand(), deadline });
+/* The check for one deliberate move to a spot it then rests on: narrower than SAFE_JS, which also refuses
+ * everything beside a visible copy button. Refused: a point on (or within 10 px of) a control, a block whose
+ * controls only show on hover, and a path over anything that opens on hover. Returns {x, y, via?} or {why}. */
+const SPOT_JS = `(function (pts, from) {
+  var CTRL = 'button, a, [role="button"], [role="menuitem"], [role="link"], [role="tab"], input, textarea, select, [title], [contenteditable=""], [contenteditable="true"], summary, iframe';
+  var OPENS = '[aria-haspopup], [data-tooltip], [role="menuitem"], [aria-describedby][data-state]';
+  var ours = function (el) { return !!(el.closest && el.closest('#win11-taskbar-overlay, #ar-browser-frame, #playwright-virtual-mouse')); };
+  var hiddenIn = function (el, root) {
+    for (var e = el; e; e = e.parentElement) {
+      var cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.1) return true;
+      if (cs.display === 'none') return /hover/.test(String(e.getAttribute('class') || ''));
+      if (e === root) break;
+    }
+    return false;
+  };
+  var opens = function (el) {
+    for (var e = el, d = 0; e && e !== document.body && d < 40; e = e.parentElement, d++) {
+      var tag = (e.tagName || '').toLowerCase();
+      if (tag.indexOf('-') > 0 && /inspector|cpk|copilot.*(dev|inspect)/.test(tag)) return 'the inspector';
+      if (e.matches && e.matches(OPENS)) return 'something that opens on hover';
+    }
+    for (var b = el, k = 0; b && b !== document.body && k < 12; b = b.parentElement, k++) {
+      var r = b.getBoundingClientRect();
+      if (r.height > 320 || r.width > 1000) break;
+      var all = b.querySelectorAll ? b.querySelectorAll(CTRL) : [];
+      for (var i = 0; i < all.length && i < 40; i++) if (hiddenIn(all[i], b)) return 'controls that show on hover';
+    }
+    return '';
+  };
+  var at = function (x, y) {
+    if (x < 2 || y < 2 || x > innerWidth - 2 || y > innerHeight - 2) return null;
+    var el = document.elementFromPoint(x, y);
+    return !el || ours(el) ? null : el;
+  };
+  var spot = function (x, y) {
+    var offs = [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]];
+    for (var i = 0; i < offs.length; i++) {
+      var el = at(x + offs[i][0], y + offs[i][1]);
+      if (!el) continue;
+      if (el.closest(CTRL)) return 'a control';
+      if (getComputedStyle(el).cursor === 'pointer') return 'something clickable';
+      var o = opens(el);
+      if (o) return o;
+    }
+    return '';
+  };
+  // The first steps are skipped: the hand is already there.
+  var path = function (a, b, skip) {
+    for (var s = skip; s <= 24; s++) {
+      var el = at(a[0] + (b[0] - a[0]) * s / 24, a[1] + (b[1] - a[1]) * s / 24);
+      var o = el ? opens(el) : '';
+      if (o) return 'the way crosses ' + o;
+    }
+    return '';
+  };
+  var why = [];
+  for (var c = 0; c < pts.length; c++) {
+    var p = pts[c], w = spot(p[0], p[1]);
+    if (!w) {
+      w = path(from, p, 3);
+      if (!w) return { x: p[0], y: p[1] };
+      var vias = [[p[0], from[1]], [from[0], p[1]]];
+      for (var v = 0; v < vias.length; v++) if (!path(from, vias[v], 3) && !path(vias[v], p, 0)) return { x: p[0], y: p[1], via: vias[v] };
+    }
+    if (why.indexOf(w) < 0) why.push(w);
   }
+  return { why: why.join(', ') };
+})`;
+
+/** Open menus, tooltips and dialogs: more of them after a move means that the move opened one. */
+const openCount = (page: Page): Promise<number> =>
+  page
+    .evaluate(() => document.querySelectorAll('[role="menu"], [role="tooltip"], [role="dialog"], [data-radix-popper-content-wrapper]').length)
+    .catch(() => 0);
+
+/** One move to a point in or right beside `r`. Returns whether the hand is there. Refused moves are logged. */
+async function goTo(page: Page, r: Rect, what: string, deadline: number): Promise<boolean> {
+  const w = r.right - r.left;
+  const h = r.bottom - r.top;
+  const j = (): number => (idleRand() - 0.5) * 12;
+  const inside: [number, number][] = [[r.left + w * 0.7, r.bottom - Math.min(24, h * 0.2)], [r.right - Math.min(40, w * 0.12), r.top + h * 0.5], [r.left + w * 0.5, r.top + h * 0.5]];
+  const beside: [number, number][] = [
+    [r.left + Math.min(w * 0.4, 260), r.bottom + 14],
+    [r.right + 22, r.top + h * 0.5],
+    [r.left - 24, r.top + h * 0.5],
+    [r.left + Math.min(w * 0.4, 260), r.bottom + 34],
+  ];
+  const own: [number, number][] = focusAt && what !== 'reply' && what !== 'chat' ? [[r.left + w * focusAt.x, r.top + h * focusAt.y]] : [];
+  // Short blocks (a line of text) are pointed at from beside; own points come first, without jitter.
+  const rest = h >= 70 ? [...inside, ...beside] : [...beside, ...inside];
+  const pts = [...own, ...rest.map(([x, y]): [number, number] => [x + j(), y + j() * 0.4])].map(([x, y]): [number, number] => [clampX(x), clampY(y)]);
+  const from = getGlobalCursorPos();
+  const pt = (await page.evaluate(`${SPOT_JS}(${JSON.stringify(pts)}, ${JSON.stringify([from.x, from.y])})`).catch(() => null)) as
+    | { x: number; y: number; via?: [number, number]; why?: string }
+    | null;
+  if (!pt || pt.why !== undefined) {
+    logRefused(what, pt?.why || 'the page did not answer');
+    return false;
+  }
+  const open = await openCount(page);
+  if (pt.via) await humanGlide(page, pt.via[0], pt.via[1], undefined, { idle: true, slow: 1.4, deadline, bow: 10 });
+  await humanGlide(page, pt.x, pt.y, undefined, { idle: true, slow: 1.6, deadline, bow: 10 });
+  await sleep(Math.min(300, Math.max(0, deadline - Date.now())));
+  if ((await openCount(page)) > open) {
+    await humanGlide(page, from.x, from.y, undefined, { idle: true, slow: 1.2, deadline: Date.now() + 1500, bow: 10 });
+    logRefused(what, 'a menu or tooltip opened there');
+    return false;
+  }
+  logEvent('hand', { step: 'moved', target: what, x: Math.round(pt.x), y: Math.round(pt.y) });
+  return true;
 }
 
-/** Rest beside a box for a moment (a look at the user's own prompt), in the blank space next to it. */
-async function hoverOn(page: Page, r: Rect, deadline: number): Promise<void> {
-  const left = idleRand() < 0.7;
-  const x = left ? r.left - 30 - idleRand() * 40 : r.left + (r.right - r.left) * (0.3 + idleRand() * 0.4);
-  const y = left ? (r.top + r.bottom) / 2 + (idleRand() - 0.5) * 8 : r.bottom + 16 + idleRand() * 8;
-  if (!(await safeGlide(page, clampX(x), clampY(y), { idle: true, deadline }))) return;
-  await sleep(Math.min(600 + idleRand() * 700, Math.max(0, deadline - Date.now())));
-}
+/** What the hand already points at under this `result` mark, so later holds of it (its `+`, the closing line) only rest. */
+let pointedFor = '';
 
-/** A small wheel turn of the chat and back to exactly where it was (only when it scrolls). */
-async function peekScroll(page: Page, s: NonNullable<Areas['scroll']>, deadline: number): Promise<void> {
-  if (deadline - Date.now() < 2600) return;
-  const up = s.at > 120 || s.at + 120 > s.room; // at the bottom: look back up; at the top: look a bit further down
-  const dist = Math.round(120 + idleRand() * 140) * (up ? -1 : 1);
-  if (!(await safeGlide(page, clampX(s.left + (s.right - s.left) * (0.3 + idleRand() * 0.4)), clampY((s.top + s.bottom) / 2), { idle: true, deadline }))) return;
-  const notches = 3;
-  for (let k = 0; k < notches; k++) {
-    await page.mouse.wheel(0, dist / notches).catch(() => {});
-    await sleep(60 + idleRand() * 60);
+/** Look B: one move to the spot the `result` line is about. False: nothing to point at, or refused. */
+export async function pointAtResult(page: Page, until: number): Promise<boolean> {
+  if (!isLookB() || until - Date.now() < 700) return false;
+  const n = timelineMarks().filter((m) => m.label === 'result').length;
+  if (pointedFor === `result#${n}`) return true;
+  const a = await demoAreas(page);
+  if (!a) return false;
+  const areas: [string, Rect | null][] = a.phone
+    ? [['phone screen', a.phone]]
+    : [[focusLeads ? 'demoFocus' : 'target area', a.focus], ['reply', a.reply], ['chat', a.chat]];
+  for (const [what, r] of areas) {
+    if (!r) continue;
+    // The phone's picture has no parts to look at from here: its middle, off the status bar and the input.
+    const area = what === 'phone screen' && !focusAt ? { left: r.left, right: r.right, top: r.top + (r.bottom - r.top) * 0.25, bottom: r.top + (r.bottom - r.top) * 0.6 } : r;
+    if (await goTo(page, area, what, until - 250)) {
+      pointedFor = `result#${n}`;
+      return true;
+    }
   }
-  await sleep(Math.min(700 + idleRand() * 600, Math.max(0, deadline - Date.now() - 700)));
-  for (let k = 0; k < notches; k++) {
-    await page.mouse.wheel(0, -dist / notches).catch(() => {});
-    await sleep(60 + idleRand() * 60);
-  }
-  // Exactly back where it was (a smooth-scrolling box can stop a few px off).
-  await sleep(250);
-  await page
-    .evaluate(([sel, at]) => {
-      const all = Array.from(document.querySelectorAll(sel as string));
-      const start = all[all.length - 1];
-      for (let e = start?.parentElement ?? null; e && e !== document.body; e = e.parentElement) {
-        const oy = getComputedStyle(e).overflowY;
-        if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 60) {
-          if (Math.abs(e.scrollTop - (at as number)) > 2) e.scrollTop = at as number;
-          return;
-        }
-      }
-    }, [`${ASSISTANT}, ${USER}`, s.at] as [string, number])
-    .catch(() => {});
+  return false;
 }
 
 /**
- * Look B, demo segment: keep the hand busy about the answer until `until` (Date.now() ms). Outside
- * look B it only sleeps. Never throws.
+ * Look B, demo segment: the hand goes once to what the line is about and rests there until `until`
+ * (Date.now() ms). Outside look B it only sleeps. Never throws.
  */
 export async function demoHoldMotion(page: Page, until: number): Promise<void> {
   try {
-    if (demoFocusLeads()) await pointAtDemoFocus(page, Date.now() + Math.min(2600, (until - Date.now()) * 0.45));
-    while (Date.now() < until) {
-      await sleep(Math.min(Math.max(0, until - Date.now()), 250 + idleRand() * 550));
-      const deadline = until - 250;
-      if (!isLookB() || deadline - Date.now() < 900) continue;
-      const a = await demoAreas(page);
-      if (!a) continue;
-      const roll = idleRand();
-      const target = a.reply ?? a.focus ?? a.chat;
-      if (roll < 0.14 && a.scroll) await peekScroll(page, a.scroll, deadline);
-      else if (roll < 0.3 && a.prompt) await hoverOn(page, a.prompt, deadline);
-      else if (roll < 0.5 && a.focus) await readAlong(page, a.focus, deadline);
-      else if (target) await readAlong(page, target, deadline);
+    if (isLookB()) {
+      await sleep(Math.min(Math.max(0, until - Date.now()), 150 + idleRand() * 300));
+      await pointAtResult(page, until);
+      await restHand(page, until);
     }
   } catch {
     /* a gesture failing never breaks the hold */
   }
+  if (Date.now() < until) await sleep(until - Date.now());
 }
 
 /**
@@ -345,6 +442,8 @@ export async function demoHoldMotion(page: Page, until: number): Promise<void> {
 let nextAt = 0;
 export function resetLookBIdle(): void {
   nextAt = 0;
+  passedFor = '';
+  pointedFor = '';
 }
 export async function lookBIdleDrift(page: Page, driftY = 0): Promise<void> {
   const now = Date.now();

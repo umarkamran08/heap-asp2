@@ -1,6 +1,7 @@
 import { type Page } from 'playwright';
 import { frameInset, isLookB } from './look';
 import { getGlobalCursorPos, glideDurationMs, humanGlide, sleep } from './overlays/cursor';
+import { slowPass } from './overlays/hold-motion';
 import { rand } from './overlays/human';
 
 /**
@@ -143,7 +144,7 @@ export async function lookDownTo(page: Page, y: number): Promise<void> {
   await sleep(pick(DOC_PACE.lookRestMs));
 }
 
-/** Reads down the visible paragraphs, the hand along under the lines, until `until` (Date.now() ms). Never throws. */
+/** Reads on in the article: the hand goes to the first visible paragraph, one slow pass under it, then rests until `until` (Date.now() ms). Never throws. */
 export async function readArticle(page: Page, until: number): Promise<void> {
   try {
     const rows = (await page.evaluate((top) => {
@@ -154,11 +155,11 @@ export async function readArticle(page: Page, until: number): Promise<void> {
       }
       return out;
     }, frameInset() + 60)) as { x: number; w: number; y: number }[];
-    for (const r of rows) {
-      if (until - Date.now() < 900) break;
+    const r = rows[0];
+    if (r && until - Date.now() > 2600) {
       await humanGlide(page, r.x + r.w * (0.02 + rand() * 0.1), r.y + 5 + rand() * 5, undefined, { deadline: until, slow: 1.6 });
-      await sleep(Math.min(150 + rand() * 250, Math.max(0, until - Date.now())));
-      await humanGlide(page, r.x + r.w * (0.45 + rand() * 0.35), r.y + 5 + rand() * 5, undefined, { deadline: until, slow: 3.2 + rand() });
+      await sleep(150 + rand() * 250);
+      await slowPass(page, r.x + r.w * (0.4 + rand() * 0.2), r.y + 6 + rand() * 4, until);
     }
   } catch {
     /* only a hand movement */

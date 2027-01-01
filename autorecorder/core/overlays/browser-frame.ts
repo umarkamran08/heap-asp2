@@ -1,4 +1,4 @@
-import { FRAME_HEIGHT } from '../look';
+import { DOCS_HOST, FRAME_HEIGHT } from '../look';
 
 /**
  * Look B (core/look.ts): the browser window frame drawn over doc and demo pages, laid out like the
@@ -51,6 +51,7 @@ const ICON = {
   reload: `<svg width="22" height="22" viewBox="0 0 22 22" ${stroke(2)}><path d="M17.5 8.6A7 7 0 1 0 18 12.8"/><path d="M18.2 3.8v5h-5" fill="none"/></svg>`,
   tune: `<svg width="18" height="18" viewBox="0 0 18 18" ${stroke(1.6)}><path d="M3 5.5h6.2M13.4 5.5H15M3 12.5h1.6M8.8 12.5H15"/><circle cx="11.3" cy="5.5" r="2"/><circle cx="6.7" cy="12.5" r="2"/></svg>`,
   info: `<svg width="18" height="18" viewBox="0 0 18 18" ${stroke(1.6)}><circle cx="9" cy="9" r="6.8"/><path d="M9 8.2v4.2M9 5.6v.2"/></svg>`,
+  zoomIn: `<svg width="21" height="21" viewBox="0 0 20 20" ${stroke(1.7)}><circle cx="8.2" cy="8.2" r="5.6"/><path d="m16.8 16.8-4.5-4.5M6 8.2h4.4M8.2 6v4.4"/></svg>`,
   zoom: `<svg width="21" height="21" viewBox="0 0 20 20" ${stroke(1.7)}><circle cx="8.2" cy="8.2" r="5.6"/><path d="m16.8 16.8-4.5-4.5M6 8.2h4.4"/></svg>`,
   star: `<svg width="21" height="21" viewBox="0 0 20 20" ${stroke(1.6)}><path d="m10 2.9 2.2 4.6 5 .7-3.7 3.4.9 5-4.4-2.4-4.4 2.4.9-5-3.7-3.4 5-.7z"/></svg>`,
   puzzle: `<svg width="22" height="22" viewBox="0 0 22 22" ${stroke(2)}><path d="M3 5h4.700a2.300 2.300 0 0 1 4.600 0H17v5a2.300 2.300 0 0 1 0 4.600V19H3v-4.600a2.300 2.300 0 0 0 0-4.600z"/></svg>`,
@@ -124,7 +125,7 @@ export function frameBuilderJs(S: FrameStatic): string {
     `<div class="gm">${ICON.gemini}<span>Ask Gemini</span></div>` +
     `<div class="wc"><span>${ICON.min}</span><span>${ICON.max}</span><span>${ICON.x}</span></div>` +
     `<div class="bar"><span class="ib" style="left:28px">${ICON.back}</span><span class="ib" style="left:73px">${ICON.fwd}</span><span class="ib" style="left:118px">${ICON.reload}</span>` +
-    `<div class="om"><span class="si" id="si"></span><span class="u"><span class="h" id="uh"></span><span class="p" id="up"></span></span><span class="ic">${ICON.zoom}</span><span class="ic">${ICON.star}</span></div>` +
+    `<div class="om"><span class="si" id="si"></span><span class="u"><span class="h" id="uh"></span><span class="p" id="up"></span></span><span class="ic" id="zm">${ICON.zoom}</span><span class="ic">${ICON.star}</span></div>` +
     `<span class="ib" style="left:calc(100% - 288px)">${ICON.ext}</span><span class="ib" style="left:calc(100% - 242px)">${ICON.puzzle}</span><span class="sep" style="right:210px"></span><span class="ib" style="left:calc(100% - 176px)">${ICON.queue}</span>` +
     `<div class="chip"><span class="av" style="background:${S.profile.color}">${esc(S.profile.letter)}</span><span>${esc(S.profile.label)}</span></div><span class="ib" style="left:calc(100% - 26px)">${ICON.dots}</span></div>` +
     `<div class="bm"><span class="g">${ICON.grid}</span><span class="s1"></span><span class="one">${S.favicon ? `<img src="${S.favicon}" width="20" height="20" style="display:block">` : ''}</span><span class="s2"></span><span class="all">${ICON.folder}<span>All Bookmarks</span></span></div>` +
@@ -186,6 +187,8 @@ export function frameBuilderJs(S: FrameStatic): string {
     if (pathPart === '/') pathPart = '';
     var uh = sr.getElementById('uh'); if (uh) uh.textContent = hostPart;
     var up = sr.getElementById('up'); if (up) up.textContent = pathPart;
+    var zm = sr.getElementById('zm');
+    if (zm) zm.innerHTML = location.hostname === ${JSON.stringify(DOCS_HOST)} ? ${JSON.stringify(ICON.zoomIn)} : ${JSON.stringify(ICON.zoom)};
     var si = sr.getElementById('si');
     if (si) si.innerHTML = location.protocol === 'https:' ? ${JSON.stringify(ICON.tune)} : ${JSON.stringify(ICON.info)};
   };

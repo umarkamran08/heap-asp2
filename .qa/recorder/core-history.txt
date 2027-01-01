@@ -268,3 +268,14 @@ f5e5c1bfc79a04fe  evidence-page.ts
 9eda08eefd54a18b  doc-evidence.ts
 1f1df9083d35bcfe  engine.ts
 b379b50f59d6c19c  timeline.ts
+c4a22adec4f5723d  actions.ts
+233369733b10beed  doc-evidence.ts
+8cf0ab2b81a5d5f7  doc-pace.ts
+a2f766e63bc0a853  engine.ts
+992ab900b3f8ad97  look.ts
+b25c5ae5781b8d62  overlays/browser-frame.ts
+87965b517a8ec8a8  overlays/cursor.ts
+51ea670e1660f059  overlays/hold-motion.ts
+25a72c39b672d11c  overlays/look-b.ts
+b24b6ddb341b5cec  timeline.ts
+db5d71146702b966  types.ts

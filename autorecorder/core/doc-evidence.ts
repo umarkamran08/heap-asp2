@@ -111,13 +111,14 @@ export async function highlightDocEvidence(page: Page, items: DocEvidenceItem[])
       // Mark when the faulty text is on screen, so the evidence line starts with the highlight.
       await voiceGate('evidence');
       mark('evidence', item.text);
-      await dragSelect(page, target, item.text);
+      if (!(await selectEvidence(page, target, item.text))) failHighlight(item.text, '', 'after selecting');
       // Hold on the selection ~2-3 s: two short looks, then a random beat.
       for (let i = 0; i < 2; i++) {
         await sleep(900);
         await idleNudge(page);
       }
       await sleep(200 + rand() * 1000);
+      await checkHeld(page, target, item.text);
     } catch (e) {
       console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
     }
@@ -191,17 +192,19 @@ export async function highlightDocEvidenceV2(
       if (item.caption) console.log(`   👉 ${item.caption}`);
       if (isLookB()) await lookForText(page, target, item.text);
       else await travelTo(page, target, item.text);
-      let ok = await dragSelect(page, target, item.text);
+      let ok = await selectEvidence(page, target, item.text);
       if (!ok) {
         // The page moved under the travel (late layout): one more short approach, then the drag.
         await wheelIntoView(page, target, item.text, true);
-        ok = await dragSelect(page, target, item.text);
+        ok = await selectEvidence(page, target, item.text);
       }
+      if (!ok) failHighlight(item.text, '', 'after selecting');
       console.log(`   ⏱️ evidence travel + select: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       // Hold the selection for the line: short looks with small cursor nudges, never a frozen hand.
       const until = Date.now() + Math.max(1500, voiceHoldMs('evidence', lastOwnLine && i === items.length - 1) - early);
       if (item.endAt) {
-        await holdThenEndAt(page, item.endAt, until, (t) => holdWithMotion(page, t));
+        const held = target;
+        await holdThenEndAt(page, item.endAt, until, (t) => holdWithMotion(page, t), () => (ok ? checkHeld(page, held, item.text) : Promise.resolve()));
         continue;
       }
       // The keyframe is taken inside the hold (~1 s before it ends) and awaited, with a selection on screen:
@@ -211,22 +214,21 @@ export async function highlightDocEvidenceV2(
       if (isLookB()) {
         // Look B (core/look.ts): slow sweeps under the text / small loops near it instead of nudges.
         await holdWithMotion(page, shotAt);
-        const sel = await page.evaluate(() => (window.getSelection()?.toString() ?? '').trim().length).catch(() => 0);
-        if (!sel) {
+        if (ok && !(await selectionText(page))) {
           console.warn('   ⚠️ v2: evidence selection gone before the keyframe, selecting again');
-          await dragSelect(page, target, item.text).catch(() => false);
+          await selectEvidence(page, target, item.text).catch(() => false);
         }
         await keyframeNow('evidence');
         await holdWithMotion(page, until);
+        if (ok) await checkHeld(page, target, item.text);
         continue;
       }
       while (Date.now() < until) {
         if (!shot && Date.now() >= shotAt) {
           shot = true;
-          const sel = await page.evaluate(() => (window.getSelection()?.toString() ?? '').trim().length).catch(() => 0);
-          if (!sel) {
+          if (ok && !(await selectionText(page))) {
             console.warn('   ⚠️ v2: evidence selection gone before the keyframe, selecting again');
-            await dragSelect(page, target, item.text).catch(() => false);
+            await selectEvidence(page, target, item.text).catch(() => false);
           }
           await keyframeNow('evidence');
           continue;
@@ -236,11 +238,18 @@ export async function highlightDocEvidenceV2(
         if (until - Date.now() > 400 && (shot || shotAt - Date.now() > 400)) await idleNudge(page);
       }
       if (!shot) await keyframeNow('evidence'); // a hold shorter than 1 s: the selection is still up
+      if (ok) await checkHeld(page, target, item.text);
     } catch (e) {
       console.warn(`   ⚠️ Doc evidence step failed for "${item.text}": ${String(e).slice(0, 120)}`);
     }
   }
   setLinkPointer(false);
+}
+
+/** End of a hold: the highlight must still be the evidence text (or whole lines of it). */
+async function checkHeld(page: Page, target: Locator, text: string): Promise<void> {
+  const got = await selectionText(page);
+  if (!selectionIs(got, text, (await lineSpan(target, text))?.line ?? text)) failHighlight(text, got, 'at the end of the hold');
 }
 
 /** v2, `select` / `pointBelow` items: travel first, then the mark, then the exact drag (or the rest below). */
@@ -289,12 +298,21 @@ async function preciseEvidence(
     keyframe('evidence');
     return;
   }
+  let selected = false;
   if (item.pointBelow) {
     const pt = await spaceBelow(target, item.text);
     if (pt) await humanGlide(page, pt.x, pt.y);
   } else {
-    await dragExact(page, target, item.text, item.select!);
+    selected = await selectExact(page, target, item.text, item.select!);
   }
+  // The highlight as it is now against the text; one that was already wrong has failed its checkpoint.
+  const check = async (when: string): Promise<void> => {
+    if (!selected) return;
+    const got = await selectionText(page);
+    if (selectionIs(got, item.select!)) return console.log(`   ✔ highlight ${when}: "${got.slice(0, 200)}"`);
+    selected = false;
+    failHighlight(item.select!, got, when);
+  };
   let until = Date.now() + Math.max(1500, voiceHoldMs('evidence') - (o.early ?? 0));
   const hold = async (t: number): Promise<void> => {
     if (item.pointBelow) await sleep(Math.max(0, t - Date.now())); // a resting hand
@@ -305,13 +323,12 @@ async function preciseEvidence(
     await quickScroll(page, target);
     until = Math.max(until, Date.now() + 1500);
   }
-  if (item.endAt) return holdThenEndAt(page, item.endAt, until, hold);
+  if (item.endAt) return holdThenEndAt(page, item.endAt, until, hold, () => check('at the end of the hold'));
   await hold(until - 1000);
-  const sel = await page.evaluate(() => (window.getSelection()?.toString() ?? '').trim()).catch(() => '');
-  console.log(`   ✔ held selection: "${sel}" cursor ${JSON.stringify(getGlobalCursorPos())}`);
-  if (!item.pointBelow && sel.replace(/\s+/g, ' ') !== item.select) console.warn(`   ⚠️ v2: selection is "${sel}", wanted "${item.select}"`);
+  await check('at its keyframe');
   await keyframeNow('evidence');
   await hold(until);
+  await check('at the end of the hold');
 }
 
 /**
@@ -323,10 +340,13 @@ async function holdThenEndAt(
   spot: NonNullable<DocEvidenceItem['endAt']>,
   until: number,
   hold: (until: number) => Promise<void>,
+  /** The highlight check, before the hand leaves it. */
+  check: () => Promise<void>,
 ): Promise<void> {
   const plus = voiceLastPlusMs('evidence');
   await hold(plus == null ? until - 1000 : Math.max(Date.now() + 1200, Date.now() + plus));
   await keyframeNow('evidence');
+  await check();
   try {
     const target = await findEvidence(page, spot.text);
     if (!target) {
@@ -338,8 +358,10 @@ async function holdThenEndAt(
     if (y == null || y < 70 + frameInset() || y > vh - 120) await travelTo(page, target, spot.text);
     if (spot.select) {
       await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
-      await dragExact(page, target, spot.text, spot.select);
+      const ok = await selectExact(page, target, spot.text, spot.select);
       await holdWithMotion(page, Math.max(until, Date.now() + 1200));
+      const got = await selectionText(page);
+      if (ok && !selectionIs(got, spot.select)) failHighlight(spot.select, got, 'at the end of the closing line');
       return;
     }
     const at = spot.pointBelow ? await spaceBelow(target, spot.text) : await locateText(target, spot.text);
@@ -397,7 +419,7 @@ async function quickScroll(page: Page, target: Locator): Promise<void> {
         .evaluate((p) => {
           const art = document.querySelector('article') ?? document.querySelector('main');
           for (let e = (art ?? document.elementFromPoint(p.x, p.y)) as HTMLElement | null; e; e = e.parentElement) {
-            if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.clientHeight >= innerHeight * 0.7) {
+            if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.getBoundingClientRect().height >= innerHeight * 0.7) {
               return { top: e.scrollTop, max: e.scrollHeight - e.clientHeight };
             }
           }
@@ -432,16 +454,138 @@ async function quickScroll(page: Page, target: Locator): Promise<void> {
   }
 }
 
-/** A plain drag over exactly `part` inside `text`: no overshoot, no widening to the line. */
-async function dragExact(page: Page, target: Locator, text: string, part: string): Promise<void> {
+/** A plain drag over exactly `part` inside `text`: no overshoot, no widening to the line. False: the text is gone. */
+async function dragExact(page: Page, target: Locator, text: string, part: string): Promise<boolean> {
+  await dragRoom(page, target, text, part);
+  if (isLookB()) await showWholeCode(page, target, text, part);
   const pts = await locateText(target, text, part);
-  if (!pts) return;
-  await humanGlide(page, pts.sx - 1, pts.sy);
+  if (!pts) return false;
+  await humanGlide(page, pts.sx, pts.sy);
   await sleep(200 + rand() * 200);
   await page.mouse.down();
-  await humanGlide(page, pts.ex + 1, pts.ey, undefined, { drag: true });
+  await humanGlide(page, pts.ex, pts.ey, undefined, { drag: true });
   await sleep(120);
   await page.mouse.up();
+  return true;
+}
+
+/** Whitespace aside: a selection over several elements comes back with line breaks of its own. */
+const squash = (s: string): string => s.replace(/\s+/g, '');
+const RETRIES = 2;
+
+async function selectionText(page: Page): Promise<string> {
+  return page.evaluate(() => (window.getSelection()?.toString() ?? '').trim()).catch(() => '');
+}
+
+/** The selection is `want`; with `line`, it may also cover more of the visual lines `want` sits on. */
+function selectionIs(got: string, want: string, line?: string): boolean {
+  const g = squash(got);
+  const w = squash(want);
+  return line === undefined ? g === w : g.includes(w) && squash(line).includes(g);
+}
+
+/** A highlight that is not the evidence text fails the take's `evidence` checkpoint. */
+function failHighlight(want: string, got: string, when: string): void {
+  console.warn(`   ❌ v2: selection ${when} is "${got.slice(0, 200)}", wanted "${want}"`);
+  void checkpoint('evidence', `highlight ${when} is "${want}"`, () => got.slice(0, 300) || null, { ok: () => false });
+}
+
+/** dragExact, checked: anything else than `part` is cleared and selected again. False: still wrong, nothing left selected. */
+async function selectExact(page: Page, target: Locator, text: string, part: string): Promise<boolean> {
+  let got = '';
+  for (let k = 0; k <= RETRIES; k++) {
+    if (k) await sleep(200);
+    await uncover(page, target, text, part);
+    await dragExact(page, target, text, part);
+    got = await selectionText(page);
+    if (selectionIs(got, part)) return true;
+    console.warn(`   ⚠️ v2: selected "${got.slice(0, 160)}" instead of "${part}"${k < RETRIES ? ', selecting again' : ''}`);
+    await clearSelection(page);
+  }
+  failHighlight(part, got, 'after selecting');
+  return false;
+}
+
+/**
+ * dragSelect, checked: only the text, or whole visual lines of it, may be selected. A wrong selection is cleared
+ * and made again with exact ends. False: not on screen, or still wrong (nothing left selected).
+ */
+async function selectEvidence(page: Page, target: Locator, text: string, quick = false): Promise<boolean> {
+  await uncover(page, target, text);
+  if (!(await dragSelect(page, target, text, quick))) return false;
+  const line = (await lineSpan(target, text))?.line ?? text;
+  for (let k = 0; ; k++) {
+    const got = await selectionText(page);
+    if (selectionIs(got, text, line)) return true;
+    console.warn(`   ⚠️ v2: selected "${got.slice(0, 160)}" instead of "${text}"${k < RETRIES ? ', selecting again' : ''}`);
+    await clearSelection(page);
+    if (k >= RETRIES) return false;
+    await sleep(200);
+    await uncover(page, target, text);
+    await dragExact(page, target, text, text);
+  }
+}
+
+/** The text is under the page's header, the window frame or the taskbar (or off screen): wheeled to mid-screen again. */
+async function uncover(page: Page, target: Locator, text: string, part?: string): Promise<void> {
+  const at = await locateText(target, text, part);
+  if (!at) return;
+  const free = await target
+    .evaluate((el, pts) => {
+      for (const p of pts) {
+        const hit = document.elementFromPoint(p[0], p[1]);
+        if (!hit || !(el.contains(hit) || hit.contains(el))) return false;
+      }
+      return true;
+    }, [[at.sx, at.sy], [at.sx, at.ey]])
+    .catch(() => true);
+  if (!free) await wheelIntoView(page, target, part ?? text, true);
+}
+
+async function clearSelection(page: Page): Promise<void> {
+  await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
+}
+
+/** Closer than this to the edge of a box that can still scroll, the browser scrolls it under a held drag (~22 px). */
+const DRAG_EDGE_PX = 36;
+
+/**
+ * Scrolls the boxes around the text (its code block, the page) until it is clear of their top and bottom edges:
+ * a drag along a line at the edge of a scrolling box makes the browser scroll it, and the selection runs on over
+ * the lines that come by. Nothing to do for a box that is already at its end.
+ */
+async function dragRoom(page: Page, target: Locator, text: string, part?: string): Promise<void> {
+  for (let k = 0; k < 5; k++) {
+    const at = await locateText(target, text, part);
+    if (!at) return;
+    const move = await target
+      .evaluate((el, [lo, hi, edge]) => {
+        for (let e: HTMLElement | null = el as HTMLElement; e && e !== document.body; e = e.parentElement) {
+          if (!/auto|scroll/.test(getComputedStyle(e).overflowY) || e.scrollHeight <= e.clientHeight + 1) continue;
+          const z = (e as any).currentCSSZoom || 1;
+          const r = e.getBoundingClientRect();
+          const top = r.top + e.clientTop * z;
+          const bottom = top + e.clientHeight * z;
+          if (hi < top || lo > bottom) continue;
+          const below = (e.scrollHeight - e.clientHeight - e.scrollTop) * z;
+          const above = e.scrollTop * z;
+          let by = 0;
+          if (hi > bottom - edge) by = Math.min(hi - bottom + edge, below, Math.max(0, lo - top - edge));
+          else if (lo < top + edge) by = -Math.min(top + edge - lo, above, Math.max(0, bottom - edge - hi));
+          if (Math.abs(by) >= 2) return { by, page: r.height >= window.innerHeight * 0.7 };
+        }
+        return null;
+      }, [Math.min(at.sy, at.ey), Math.max(at.sy, at.ey), DRAG_EDGE_PX])
+      .catch(() => null);
+    if (!move) return;
+    const pt = move.page ? (await pageWheelPoint(page)) ?? (await articlePoint(page)) : { x: at.sx + 20, y: at.sy };
+    const { x, y } = getGlobalCursorPos();
+    if (Math.hypot(x - pt.x, y - pt.y) > 30) await humanGlide(page, pt.x, pt.y);
+    // A little further than needed, so one turn of the wheel is enough.
+    await smoothWheelBurst(Math.round(move.by * 1.15 + Math.sign(move.by) * 6), (n) => page.mouse.wheel(0, n), 24);
+    await sleep(180);
+    await settled(target);
+  }
 }
 
 /** The middle of the gap between the block holding `text` and what follows it, about under the line's end. */
@@ -553,9 +697,9 @@ async function sideBox(target: Locator): Promise<{ left: number; right: number }
 }
 
 /** Look B: code cut off at the edge of its block is scrolled sideways, as a reader does, before it is selected. */
-async function showWholeCode(page: Page, target: Locator, text: string): Promise<void> {
+async function showWholeCode(page: Page, target: Locator, text: string, part?: string): Promise<void> {
   const box = await sideBox(target);
-  const at = box && (await locateText(target, text));
+  const at = box && (await locateText(target, text, part));
   if (!box || !at) return;
   const by = Math.min(Math.max(at.sx, at.ex) - (box.right - 24), Math.min(at.sx, at.ex) - (box.left + 24));
   if (by < 4) return;
@@ -668,7 +812,7 @@ export async function selectDocTitle(page: Page, first?: DocEvidenceItem): Promi
     const until = Date.now() + left;
     // A long doc line that goes on to say what the page is about: half of it on the title, the rest reading on.
     const readOn = !first?.select && left > 6000;
-    await holdWithMotion(page, readOn ? Date.now() + left * 0.45 : Date.now() + Math.min(9000, left));
+    await holdWithMotion(page, readOn ? Date.now() + left * 0.45 : Date.now() + Math.min(9000, left), { pass: !readOn }); // reading on makes the line's one pass
     await page.evaluate(() => window.getSelection()?.removeAllRanges()).catch(() => {});
     if (readOn) await readArticle(page, until);
   } catch (e) {
@@ -732,7 +876,7 @@ async function revealHiddenMatch(page: Page, text: string): Promise<boolean> {
  * Where the wheel scrolls the doc page itself. docs.copilotkit.ai scrolls a full-height <div>, not
  * the window; code boxes (max-h 600px) and the sidebars have their own scrollbars and would eat the
  * wheel, and the sticky header scrolls nothing. Probe a few points over the article and keep the
- * first whose nearest scrolling ancestor is the page scroller (clientHeight >= 70% of the window and
+ * first whose nearest scrolling ancestor is the page scroller (on-screen height >= 70% of the window, whatever the page's zoom, and
  * containing the article: the sidebar is tall too).
  * `prefer` is tried first.
  */
@@ -753,7 +897,7 @@ async function pageWheelPoint(page: Page, prefer?: { x: number; y: number }): Pr
           const oy = getComputedStyle(el).overflowY;
           if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 4) break;
         }
-        if (el && el !== document.body && el.clientHeight >= h * 0.7 && (!art || el.contains(art))) return p;
+        if (el && el !== document.body && el.getBoundingClientRect().height >= h * 0.7 && (!art || el.contains(art))) return p;
       }
       return null;
     }, prefer ?? null)
@@ -769,7 +913,7 @@ async function scrollInfo(target: Locator, text?: string): Promise<{ textY: numb
       for (let e: HTMLElement | null = el as HTMLElement; e && e !== document.body; e = e.parentElement) {
         const oy = getComputedStyle(e).overflowY;
         if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 4) {
-          if (e.clientHeight >= h * 0.7) return null; // the page scroller
+          if (e.getBoundingClientRect().height >= h * 0.7) return null; // the page scroller
           const r = e.getBoundingClientRect();
           return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
         }
@@ -952,7 +1096,8 @@ async function settled(target: Locator): Promise<void> {
   }
 }
 
-interface TextSpan { sx: number; sy: number; ex: number; ey: number }
+/** `lim`: the right edge of the block the text ends in; a drag let go past it runs on into the rest of the page. */
+interface TextSpan { sx: number; sy: number; ex: number; ey: number; lim?: number }
 
 async function locateText(target: Locator, text: string, part?: string): Promise<TextSpan | null> {
   // Plain loops only: tsx's `__name` helper does not exist inside the page.
@@ -982,6 +1127,7 @@ async function locateText(target: Locator, text: string, part?: string): Promise
       const len = partOf ? partOf.length : want.length;
       for (let fat = flat.indexOf(want); fat >= 0; fat = flat.indexOf(want, fat + 1)) {
         const rects: DOMRect[] = [];
+        let lim: number | undefined;
         for (const pos of [map[fat + at], map[fat + at + len - 1]]) {
           let acc = 0;
           for (const node of nodes) {
@@ -991,6 +1137,9 @@ async function locateText(target: Locator, text: string, part?: string): Promise
               r.setEnd(node, Math.min(pos - acc + 1, node.data.length));
               const b = r.getBoundingClientRect();
               if (b.width > 0 && b.height > 0) rects.push(b);
+              let block = node.parentElement;
+              while (block && /^(inline|contents)$/.test(getComputedStyle(block).display)) block = block.parentElement;
+              lim = block?.getBoundingClientRect().right;
               break;
             }
             acc += node.data.length;
@@ -998,7 +1147,8 @@ async function locateText(target: Locator, text: string, part?: string): Promise
         }
         if (rects.length === 2) {
           const [s, e] = rects;
-          return { sx: s.left + 1, sy: s.top + s.height / 2, ex: e.right - 1, ey: e.top + e.height / 2 };
+          // Inside the first and last glyph, past the middle of each (a full stop is ~4 px wide).
+          return { sx: s.left + Math.min(1, s.width / 4), sy: s.top + s.height / 2, ex: e.right - Math.min(1, e.width / 4), ey: e.top + e.height / 2, lim };
         }
       }
       return null;
@@ -1020,6 +1170,7 @@ async function textCentreY(target: Locator, text: string): Promise<number | null
  * so a slow-painting CI browser never stretches them, and a shorter look before the drag.
  */
 export async function dragSelect(page: Page, target: Locator, text: string, quick = false): Promise<boolean> {
+  await dragRoom(page, target, text);
   let pts = await locateText(target, text);
   const vh = page.viewportSize()?.height ?? 900;
   // Never drag at a guess: a miss selects whatever is under the cursor (the docs banner, prose).
@@ -1031,7 +1182,10 @@ export async function dragSelect(page: Page, target: Locator, text: string, quic
   // Look B (core/look.ts): now and then the whole lines (a superset of the text, so it is still
   // covered), and ~40% of drags run from the end back to the start.
   if (isLookB()) {
-    if (rand() < 0.35) pts = (await lineSpan(target, text)) ?? pts;
+    if (rand() < 0.35) {
+      const line = await lineSpan(target, text);
+      if (line?.fits) pts = { ...line, lim: pts.lim };
+    }
     // Never past the edge of a code block that scrolls sideways: the drag would run on into the page's text.
     const box = await sideBox(target);
     if (box) {
@@ -1043,15 +1197,16 @@ export async function dragSelect(page: Page, target: Locator, text: string, quic
   // last one; now and then it runs a word too far and pulls back.
   const before = 2 + rand() * 4;
   const after = rand() * 8;
+  const past = (px: number): number => Math.min(pts!.ex + px, Math.max(pts!.ex, (pts!.lim ?? Infinity) - 3));
   const clock = () => (quick ? { deadline: Date.now() + 4000 } : {});
   await humanGlide(page, pts.sx - before, pts.sy, undefined, clock());
   await sleep(quick ? 100 + rand() * 120 : 300 + rand() * 300);
   await page.mouse.down();
   if (!quick && rand() < 0.3) {
-    await humanGlide(page, pts.ex + 30 + rand() * 30, pts.ey, undefined, { drag: true });
+    await humanGlide(page, past(30 + rand() * 30), pts.ey, undefined, { drag: true });
     await sleep(120 + rand() * 120);
   }
-  await humanGlide(page, pts.ex + after, pts.ey, undefined, { drag: true, ...clock() });
+  await humanGlide(page, past(after), pts.ey, undefined, { drag: true, ...clock() });
   await sleep(120);
   await page.mouse.up();
   // The selection must still cover the whole evidence text; if the loose
@@ -1065,7 +1220,7 @@ export async function dragSelect(page: Page, target: Locator, text: string, quic
   if (!covered) {
     await humanGlide(page, pts.sx - 1, pts.sy);
     await page.mouse.down();
-    await humanGlide(page, pts.ex + 1, pts.ey, undefined, { drag: true });
+    await humanGlide(page, pts.ex, pts.ey, undefined, { drag: true });
     await sleep(120);
     await page.mouse.up();
   }
@@ -1077,7 +1232,7 @@ async function dragSelectBackward(page: Page, text: string, pts: TextSpan, quick
   const after = 1 + rand() * 6;
   const before = 2 + rand() * 4;
   const clock = () => (quick ? { deadline: Date.now() + 4000 } : {});
-  await humanGlide(page, pts.ex + after, pts.ey, undefined, clock());
+  await humanGlide(page, Math.min(pts.ex + after, Math.max(pts.ex, (pts.lim ?? Infinity) - 3)), pts.ey, undefined, clock());
   await sleep(quick ? 100 + rand() * 120 : 300 + rand() * 300);
   await page.mouse.down();
   await humanGlide(page, pts.sx - before, pts.sy, undefined, { drag: true, ...clock() });
@@ -1090,7 +1245,7 @@ async function dragSelectBackward(page: Page, text: string, pts: TextSpan, quick
     }, text)
     .catch(() => true);
   if (!covered) {
-    await humanGlide(page, pts.ex + 1, pts.ey);
+    await humanGlide(page, pts.ex, pts.ey);
     await page.mouse.down();
     await humanGlide(page, pts.sx - 1, pts.sy, undefined, { drag: true });
     await sleep(120);
@@ -1102,9 +1257,10 @@ async function dragSelectBackward(page: Page, text: string, pts: TextSpan, quick
 /**
  * Look B: the evidence text widened to the first glyph of its first visual line and the last glyph
  * of its last (leading/trailing spaces skipped), as a hand selecting whole lines does. Always a
- * superset of the text. Null when the text is not found.
+ * superset of the text. `line`: the text of those lines; `fits`: a drag over them stays inside their code box.
+ * Null when the text is not found.
  */
-async function lineSpan(target: Locator, text: string): Promise<TextSpan | null> {
+async function lineSpan(target: Locator, text: string): Promise<(TextSpan & { line: string; fits: boolean }) | null> {
   // Plain loops only: tsx's `__name` helper does not exist inside the page.
   return target
     .evaluate((el, needle) => {
@@ -1142,6 +1298,8 @@ async function lineSpan(target: Locator, text: string): Promise<TextSpan | null>
       if (!(ra.width > 0 && ra.height > 0 && rz.width > 0 && rz.height > 0)) return null;
       let sBox: DOMRect = ra;
       let eBox: DOMRect = rz;
+      let from = a0;
+      let to = z0;
       for (let i = a0 - 1, k = 0; i >= 0 && k < 400; i--, k++) {
         if (full[i] === '\n') break;
         range.setStart(nodes[nodeOf[i]], offOf[i]);
@@ -1149,7 +1307,7 @@ async function lineSpan(target: Locator, text: string): Promise<TextSpan | null>
         const r = range.getBoundingClientRect();
         if (!(r.width > 0 && r.height > 0)) continue;
         if (Math.abs(r.top - ra.top) > 3) break;
-        if (!/\s/.test(full[i])) sBox = r;
+        if (!/\s/.test(full[i])) { sBox = r; from = i; }
       }
       for (let i = z0 + 1, k = 0; i < full.length && k < 400; i++, k++) {
         if (full[i] === '\n') break;
@@ -1158,17 +1316,18 @@ async function lineSpan(target: Locator, text: string): Promise<TextSpan | null>
         const r = range.getBoundingClientRect();
         if (!(r.width > 0 && r.height > 0)) continue;
         if (Math.abs(r.top - rz.top) > 3) break;
-        if (!/\s/.test(full[i])) eBox = r;
+        if (!/\s/.test(full[i])) { eBox = r; to = i; }
       }
       // A line that runs past its code box's own horizontal scroll: a drag let go outside the box selects the
       // rest of the page (heap-ntg4 hitl, 2026-12-11). Keep to the evidence text then.
+      let fits = true;
       for (let e: HTMLElement | null = el as HTMLElement; e && e !== document.body; e = e.parentElement) {
         const ox = getComputedStyle(e).overflowX;
         if ((ox !== 'auto' && ox !== 'scroll') || e.scrollWidth <= e.clientWidth + 1) continue;
         const b = e.getBoundingClientRect();
-        if (eBox.right > b.right - 12 || sBox.left < b.left) return null;
+        if (eBox.right > b.right - 12 || sBox.left < b.left) fits = false;
       }
-      return { sx: sBox.left + 1, sy: sBox.top + sBox.height / 2, ex: eBox.right - 1, ey: eBox.top + eBox.height / 2 };
+      return { sx: sBox.left + 1, sy: sBox.top + sBox.height / 2, ex: eBox.right - 1, ey: eBox.top + eBox.height / 2, line: full.slice(from, to + 1), fits };
     }, text)
     .catch(() => null);
 }
@@ -1195,7 +1354,7 @@ export async function selectDocEvidence(page: Page, item: DocEvidenceItem, findM
   const vh = page.viewportSize()?.height ?? 900;
   if (isLookB()) await lookForText(page, target, item.text);
   else if (y == null || y < 150 + frameInset() || y > vh - 260) await travelTo(page, target, item.text);
-  if (await dragSelect(page, target, item.text, true)) return true;
+  if (await selectEvidence(page, target, item.text, true)) return true;
   await wheelIntoView(page, target, item.text, true);
-  return dragSelect(page, target, item.text, true);
+  return selectEvidence(page, target, item.text, true);
 }

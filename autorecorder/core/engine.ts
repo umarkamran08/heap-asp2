@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright';
 import * as repoActions from '../actions';
 import { spawnSync } from 'node:child_process';
-import { checkpoint, endTimeline, keyframe, logEvent, mark, saveTimeline, setTimelinePage, startTimeline, timelineCheckpoints, timelineEvents, timelineMarks, timelineNow } from './timeline';
+import { checkpoint, endTimeline, keyframe, logEvent, mark, onMark, saveTimeline, setTimelinePage, startTimeline, timelineCheckpoints, timelineEvents, timelineMarks, timelineNow } from './timeline';
 import { selectionsFor } from './code-tags';
 import { checkExpectUi, setExpectUi, startUiLog } from './ui-log';
 import { diagnoseError } from './diagnostics';
@@ -45,7 +45,7 @@ import { type ActionContext, type PageRecordConfig, type RecorderTimeouts } from
 import { isLookB, setLook } from './look';
 import { emulatorDemo, prepareEmulatorWindow, showEmulatorWindow } from './overlays/emulator-window';
 import { clickFrameTab, frameShown, installLookB } from './overlays/look-b';
-import { demoHoldMotion, holdWithMotion, pointAtDemoFocus, setDemoFocus } from './overlays/hold-motion';
+import { demoHoldMotion, holdWithMotion, pointAtDemoFocus, pointAtResult, setDemoFocus } from './overlays/hold-motion';
 import { waitForPageReady } from './page-ready';
 import { idleDrift } from './overlays/cursor';
 import { copilotkitLines, frontendDirFor, frontendLogLines, siblingTabs, treeExtras } from './ide/look-b';
@@ -815,7 +815,8 @@ export class RecordingEngine {
   private async showDocPage(
     page: Page,
     docUrl: string,
-    nextApp: 'vscode' | 'chrome' | 'terminal',
+    /** null: no window follows (a docs-only clip): no taskbar click, the hand stays where it is. */
+    nextApp: 'vscode' | 'chrome' | 'terminal' | null,
     timeouts: RecorderTimeouts,
     evidence: DocEvidenceItem[] = [],
     navigateNext?: () => Promise<unknown>,
@@ -827,6 +828,11 @@ export class RecordingEngine {
       cx + (between(0, 1) < 0.5 ? -1 : 1) * between(60, 120),
       cy + (between(0, 1) < 0.5 ? -1 : 1) * between(60, 120),
     ];
+    const leave = async (): Promise<void> => {
+      if (!nextApp) return sleep(500); // a beat on the last highlight; the clip ends (or the next docs page opens) from here
+      console.log(`   🖱️ Switching to ${nextApp} via Windows 11 Taskbar...`);
+      await clickTaskbarApp(page, nextApp, navigateNext);
+    };
     console.log(`\n📖 Step 1: Navigating to Official Doc (${docUrl})...`);
     try {
       await carryCursorToNextPage(page);
@@ -880,8 +886,7 @@ export class RecordingEngine {
           await pause(500);
         }
         if (afterEvidence) await afterEvidence();
-        console.log(`   🖱️ Switching to ${nextApp} via Windows 11 Taskbar...`);
-        await clickTaskbarApp(page, nextApp, navigateNext);
+        await leave();
         return null;
       }
 
@@ -916,8 +921,7 @@ export class RecordingEngine {
       // `evidence` mark each. No evidence (✅ pages) -> nothing. Never throws.
       await highlightDocEvidence(page, evidence);
 
-      console.log(`   🖱️ Switching to ${nextApp} via Windows 11 Taskbar...`);
-      await clickTaskbarApp(page, nextApp, navigateNext);
+      await leave();
       return null;
     } catch (e) {
       const note = `Doc page (${docUrl}): ${diagnoseError(e, 'doc-page')}`;
@@ -1576,7 +1580,7 @@ export class RecordingEngine {
     const docNote = await this.showDocPage(
       page,
       config.docUrl,
-      shape === 'doc-terminal' ? 'terminal' : 'chrome',
+      shape === 'doc-terminal' ? 'terminal' : null,
       timeouts,
       evidence,
     );
@@ -2083,7 +2087,7 @@ export class RecordingEngine {
     // Look B (core/look.ts, owner 2026-12-10): opt-in desktop style; always on the v2 flow. doc-terminal stays on the old flow, so no look B there.
     setLook(config.look === 'b' && shape !== 'doc-terminal' ? 'b' : undefined, config.id);
     // Look B: the page's own target region(s), for the hand during the result / closing lines.
-    setDemoFocus([config.demoFocus ?? '', config.demo?.render?.selector ?? '', ...(config.expectUi ?? []).map((e) => e.selector ?? '')], !!config.demoFocus);
+    setDemoFocus([config.demoFocus ?? '', config.demo?.render?.selector ?? '', ...(config.expectUi ?? []).map((e) => e.selector ?? '')], !!config.demoFocus, config.demoFocusAt);
     if (config.look === 'b' && shape === 'doc-terminal') console.warn(`   ⚠️ ${config.id}: look 'b' is not available on shape doc-terminal (old flow), recorded with the default look`);
     // `build` (compile/build-error, v2) records on the full path; only `doc` / `doc-terminal` are short shapes.
     const shaped = shape === 'doc' || shape === 'doc-terminal';
@@ -2218,7 +2222,7 @@ export class RecordingEngine {
       if (config.docOnly) {
         await voiceGate('doc');
         mark('doc');
-        const docNote = await this.showDocPage(page, config.docUrl, 'chrome', timeouts);
+        const docNote = await this.showDocPage(page, config.docUrl, null, timeouts);
         if (docNote) warnings.push(docNote);
         console.log(`   📄 Page is doc-only (empty section). Pausing for viewing...`);
         await pause(config.docViewDurationMs ?? 6000);
@@ -2361,6 +2365,10 @@ export class RecordingEngine {
       try {
         if (emulator) {
           await clickTaskbarApp(page, 'emulator', () => showEmulatorWindow(page));
+          // The page action holds the `result` line itself: the move to the phone's screen runs under it.
+          onMark((label) => {
+            if (label === 'result') void pointAtResult(page, Date.now() + Math.max(2500, Math.min(6000, voiceHoldMs('result')))).catch(() => {});
+          });
         } else {
           // Belt-and-braces: paint the outgoing document dark so that even a slow
           // demo compile holds on a dark frame rather than anything bright.
@@ -2539,6 +2547,7 @@ export class RecordingEngine {
         console.error(`❌ Recording error for ${config.id}:`, recordError);
       }
     } finally {
+      onMark(null);
       console_?.stop();
 
       // The app throwing is a failure, not a footnote. It used to become one

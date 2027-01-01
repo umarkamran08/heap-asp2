@@ -258,6 +258,12 @@ export function keyframe(label: string, delayMs = 0): void {
   frame(label, delayMs);
 }
 
+let markListener: ((label: string) => void) | null = null;
+/** Engine: called right after every mark of the take (null: none). It must not throw or write marks. */
+export function onMark(fn: ((label: string) => void) | null): void {
+  markListener = fn;
+}
+
 /** Record that a step starts now. Safe to call when no timeline is running. */
 export function mark(label: string, detail?: string, opts: { frame?: boolean } = {}): void {
   if (!t0) return;
@@ -269,6 +275,7 @@ export function mark(label: string, detail?: string, opts: { frame?: boolean } =
   if (SEGMENT_LABELS.has(label)) segment = label;
   // `frame: false`: the caller takes this mark's keyframe itself later (v2 `evidence`: at the end of the highlight hold).
   if (label !== 'end' && opts.frame !== false) frame(label, FRAME_DELAY_MS[label] ?? 0);
+  markListener?.(label);
 }
 
 /** Marks that start a segment (an `added` / `evidence` mark stays inside its segment). */

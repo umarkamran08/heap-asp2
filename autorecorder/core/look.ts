@@ -29,6 +29,9 @@ export function isLookB(): boolean {
 /** Height of the browser window frame (tab strip + toolbar + bookmarks bar) over the doc and demo, CSS px. */
 export const FRAME_HEIGHT = 145;
 
+/** The docs site: laid out at its own, larger zoom than the app under test (overlays/look-b.ts). */
+export const DOCS_HOST = 'docs.copilotkit.ai';
+
 /** Taskbar height (same as overlays/taskbar.ts TASKBAR_HEIGHT; repeated to keep this module dependency-free). */
 const BAR = 48;
 

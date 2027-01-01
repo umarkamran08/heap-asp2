@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, type Page } from 'playwright';
-import { FRAME_HEIGHT, isLookB } from '../look';
+import { DOCS_HOST, FRAME_HEIGHT, isLookB } from '../look';
 import { logAction } from '../timeline';
 import { humanClick, humanGlide, sleep } from './cursor';
 import { between } from './human';
@@ -22,6 +22,7 @@ import { FRAME_HOST_ID, FRAME_TAB_IDS, frameBuilderJs } from './browser-frame';
  *    true (getBoundingClientRect, elementFromPoint and the mouse agree), so no caller changes maths.
  *    The root scrollbar is hidden there (a viewport scrollbar paints over fixed elements, so it ran
  *    through the frame); the page still scrolls as before.
+ *    The docs site gets its own, larger zoom (DOCS_ZOOM) in the same band; the app under test keeps ~82%.
  *    Known cost: the app under test is shown at ~82% and its fixed elements are positioned inside
  *    <body>; a library that mixes zoomed and unzoomed coordinates could misplace a popover.
  *    Three of those distortions are undone (2026-12-11, agent-spec webmcp filmed blank): a short
@@ -34,7 +35,10 @@ import { FRAME_HOST_ID, FRAME_TAB_IDS, frameBuilderJs } from './browser-frame';
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** Page band under the frame and above the taskbar (of the 1080 px viewport). */
-const ZOOM = (1080 - FRAME_HEIGHT - 48) / 1080;
+const BAND = 1080 - FRAME_HEIGHT - 48;
+const ZOOM = BAND / 1080;
+/** The docs site is laid out at this zoom instead, as with the browser's own zoom: its text is read on the clip. */
+const DOCS_ZOOM = 1.1;
 
 const CONDITIONS = ['Partly sunny', 'Mostly cloudy', 'Sunny', 'Cloudy', 'Light rain', 'Haze', 'Mostly sunny'];
 /** Profile chip in the frame, as on the owner's desktop (a constant). */
@@ -199,7 +203,14 @@ export function lookBInitScript(opts: { demoOrigin: string; docOnly?: boolean })
       if (browserPage && document.adoptedStyleSheets !== undefined && window.CSSStyleSheet) {
         try {
           var sh = new CSSStyleSheet();
-          sh.replaceSync(':where(body){min-height:100vh}body{zoom:${ZOOM.toFixed(5)}!important;transform:translateY(${(FRAME_HEIGHT / ZOOM).toFixed(3)}px)!important;transform-origin:0 0!important}html{scrollbar-width:none!important}');
+          var docs = location.hostname === '${DOCS_HOST}';
+          var css = function (z) { return 'body{zoom:' + z.toFixed(5) + '!important;transform:translateY(' + (${FRAME_HEIGHT} / z).toFixed(3) + 'px)!important;transform-origin:0 0!important}html{scrollbar-width:none!important}'; };
+          // The docs lay themselves out over 100dvh, which only fills the band at the ${ZOOM.toFixed(2)} zoom: they get the
+          // band's height in zoomed px instead, so their inner scroller still ends above the taskbar.
+          var bandPx = '${(BAND / DOCS_ZOOM).toFixed(3)}px';
+          sh.replaceSync(':where(body){min-height:100vh}' + (docs
+            ? css(${DOCS_ZOOM}) + 'body{min-height:' + bandPx + '!important}[class*="--fd-layout-height"],#fd-spacious-layout{--fd-layout-height:' + bandPx + '!important}'
+            : css(${ZOOM.toFixed(5)})));
           document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sh]);
           var minRule = sh.cssRules[0].style;
           var bodyRule = sh.cssRules[1].style;
@@ -237,7 +248,7 @@ export function lookBInitScript(opts: { demoOrigin: string; docOnly?: boolean })
       // The docs site scrolls an inner box. An "On this page" jump also scrolls the window (or a clipped
       // wrapper) by the frame's and taskbar's heights, which pulled the page up and left an empty strip
       // above the taskbar (doc-only trial, 2026-12-11): put those back; the inner box keeps its scroll.
-      if (location.hostname === 'docs.copilotkit.ai') {
+      if (location.hostname === '${DOCS_HOST}') {
         document.addEventListener('scroll', function (e) {
           var t = e.target === document ? document.scrollingElement : e.target;
           if (!t || !(t.scrollTop > 0)) return;

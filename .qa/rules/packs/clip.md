@@ -113,7 +113,7 @@ The order stays doc → IDE → demo → Notepad. The voice still leads: `voiceG
 ### Look B (finding clips)
 **Which look:** every ❌/⚠️ finding clip uses look B (`look: 'b'` in the page's `autorecorder/config/*.ts` entry; not on shape `doc-terminal`). ✅ working clips keep the original recorder look: never set `look: 'b'` on a ✅ page, and when a page turns ✅, remove its `look: 'b'`. Every page without it records exactly as before. It always takes the v2 finding flow above, except:
 - **No Notepad on any level.** Order: doc → evidence → IDE → versions → demo, ending on the closing line after `result` (shape `doc`: after `evidence`). Scripts: VOICE §5e.
-- `demoFocus: '<selector>'` on the page names the part of the demo the hand points at under the `demo` and `result` lines. `docsAfterDemo: true` (off by default, the owner prefers the normal order) moves the evidence items marked `"after": "demo"` and the covered pages to after `result`.
+- `demoFocus: '<selector>'` on the page names the part of the demo the hand points at under the `demo` line; on `result` it goes there once and rests. `demoFocusAt: { x, y }` (fractions of that area, or of the phone's screen) sets the exact spot. `docsAfterDemo: true` (off by default, the owner prefers the normal order) moves the evidence items marked `"after": "demo"` and the covered pages to after `result`.
 - **Human pace in the docs (owner 2026-12-11):** the hand looks for each page and text (a sidebar entry or two, the title, reading-sized scroll steps, a rest near the text), ~4-6 s from page to highlight, less when the text is on screen. Never a quick scroll over everything. The line starts as the looking starts. Numbers: `core/doc-pace.ts`.
 - The doc and demo sit in a browser window frame; the taskbar differs.
 - Tabs in the frame: the docs page, the app on localhost and one New Tab. A doc-only clip (`shape: 'doc'`, `docOnly`) has no localhost tab.
@@ -126,7 +126,9 @@ Details: `qa-kit/recorder/README.md`, *Look B*.
 Clear to a software engineer in one watch. One problem per video; length and number of highlights as needed.
 - **Order:** what should happen → what's missing → what you'd see. Normal technical terms are fine (interrupt, middleware, runtime, agent state); no need to simplify.
 - **Proof:** mismatch → highlight both differing words; no code after an instruction → highlight it, rest the mouse on the gap; something missing (an undefined name, an agent, a tool, a step) → highlight where it is needed, quick-scroll 2–4 s while the voice says it isn't on the page (`quickScroll`, only scroll case); missing dependency → highlight the promise, then the code; wrong framework/platform/agent → one highlight; the claim is about another docs page → open that page and select the sentence or line there (`page`), then go back when a later line needs the first page; the click on the link is plainly visible (sidebar link when in view, else the article link; a slow move, the hand pointer, a short rest).
-- **Ending:** the picture never stays still under the closing line: the hand goes to where the fix belongs, or back to the first highlight (`endAt`).
+- **Ending:** under the closing line the hand goes once to where the fix belongs, or back to the first highlight (`endAt`), then rests. No taskbar click when no window follows.
+- **Highlights:** the recorder checks each selected text against the wanted text after selecting and at the end of the hold. Wrong text is reselected twice, then the `evidence` checkpoint fails and the page is refilmed.
+- **Zoom:** docs pages are shown at 1.1, the app under test at ~82%.
 - **True:** say "on this page"; claim only what's shown or tested; never request unsupported code.
 - **Human:** same shape, varied wording, one "uh"/"umm", short ask.
 - **Full finding clips use the same order and proof rules in their docs part** (~20-25 s, owner 2026-12-21): the promise, then what is there instead or missing. The demo then shows what you'd see.

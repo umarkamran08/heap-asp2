@@ -12,7 +12,7 @@ import { SURFACE_SELECTOR, checkpoint, logAction, mark, probeText } from './time
 import { voiceGate, voiceHoldMs } from './voice';
 import { isFlowV2, v2WaitingTick } from './finding-flow';
 import { isLookB } from './look';
-import { demoFocusLeads, demoHoldMotion } from './overlays/hold-motion';
+import { demoHoldMotion } from './overlays/hold-motion';
 import {
   type ActionContext,
   type DemoCheck,
@@ -380,8 +380,8 @@ async function waitForReply(
   // Step 3: Glide cursor smoothly to the finished response message
   const assistantLocator = page.locator(messageSelector).last();
 
-  if (demoFocusLeads()) {
-    // Look B, page with `demoFocus`: the result hold below starts on that area, then goes to the reply.
+  if (isLookB()) {
+    // Look B: the result hold below makes the one move to the spot the line is about.
   } else if (await assistantLocator.isVisible({ timeout: 3000 }).catch(() => false)) {
     const abBox = await assistantLocator.boundingBox();
     if (abBox) {
@@ -403,7 +403,7 @@ async function waitForReply(
   // v2: no fixed reading pause, only the `result` line's hold (the next segment's gate covers the rest).
   const readMs = isFlowV2() ? Math.max(800, voiceHoldMs('result')) : postWaitMs;
   console.log(`   📖 Reading completed response (pausing ${readMs / 1000}s)...`);
-  if (isLookB()) await demoHoldMotion(page, Date.now() + readMs); // look B: reading along the reply, not a still hand
+  if (isLookB()) await demoHoldMotion(page, Date.now() + readMs); // look B: one move to the spot, then rest
   else await pause(readMs, 0.2);
   return observed;
 }

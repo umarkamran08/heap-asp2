@@ -166,6 +166,8 @@ export interface GlideOptions {
   slow?: number;
   /** Look-B hold gestures: stop by this Date.now() (the hold's end); progress follows the clock. */
   deadline?: number;
+  /** Max bow of the path, px (a path checked for hover targets stays close to its straight line). */
+  bow?: number;
 }
 
 function clampToViewport(page: Page, x: number, y: number): { x: number; y: number } {
@@ -221,7 +223,7 @@ export async function humanGlide(
     return;
   }
 
-  const curve = opts.drag ? Math.min(6, distance * 0.03) : Math.min(90, distance * 0.18);
+  const curve = opts.drag ? Math.min(6, distance * 0.03) : Math.min(opts.bow ?? 90, distance * 0.18);
   const tremor = !opts.drag;
   const slow = opts.slow;
   const deadline = opts.deadline;
